@@ -3,8 +3,6 @@ package com.example.client;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.Font;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -24,7 +22,6 @@ public class MapPanel extends JPanel {
     private final MapElementFactory mapElementFactory;
     private final TileAppearanceFactory tileAppearances;
     public static final int TILE_SIZE = 40;
-    private static final Color GRID_COLOR = new Color(30, 30, 30);
 
     private TileType[][] map;
     private Block[][] blocks;
@@ -294,52 +291,6 @@ public class MapPanel extends JPanel {
     }
 
 
-    private void drawDecorations(Graphics g) {
-        for (Decoration decoration : decorations) {
-            int x = decoration.getX() * TILE_SIZE;
-            int y = decoration.getY() * TILE_SIZE;
-
-            DecorationStyle style = decoration.getStyle();
-
-            if (style.getName().equals("BARREL")) {
-                // Barrel body
-                g.setColor(style.getColor());
-                g.fillRect(x + 10, y + 7, 20, 26);
-
-                // Metal bands
-                g.setColor(Color.DARK_GRAY);
-                g.fillRect(x + 10, y + 11, 20, 4);
-                g.fillRect(x + 10, y + 25, 20, 4);
-
-                // Outline
-                g.setColor(Color.BLACK);
-                g.drawRect(x + 10, y + 7, 20, 26);
-
-            } else if (style.getName().equals("SNOWMAN")) {
-                // Body
-                g.setColor(style.getColor());
-                g.fillOval(x + 10, y + 18, 20, 20);
-
-                // Head
-                g.fillOval(x + 14, y + 7, 12, 14);
-
-                // Eyes
-                g.setColor(Color.BLACK);
-                g.fillOval(x + 17, y + 12, 2, 2);
-                g.fillOval(x + 22, y + 12, 2, 2);
-
-                // Hat
-                g.fillRect(x + 13, y + 7, 14, 3);
-                g.fillRect(x + 17, y + 3, 6, 5);
-
-                // Nose
-                g.setColor(Color.ORANGE);
-                g.fillRect(x + 20, y + 16, 5, 2);
-            }
-        }
-    }
-
-
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
@@ -354,115 +305,70 @@ public class MapPanel extends JPanel {
         List<NPC> frameNpcs = new ArrayList<>(npcs.values());
         List<Bomb> frameBombs = new ArrayList<>(bombs);
 
+        RenderCollection enviromentCollection = new RenderCollection();
+
+        RenderCollection tilesCollection = new RenderCollection();
         for (int y = 0; y < frameBlocks.length; y++) {
             for (int x = 0; x < frameBlocks[0].length; x++) {
                 Block block = frameBlocks[y][x];
-                tileAppearances.get(block.getTileType()).draw(g, x, y, TILE_SIZE);
-                g.setColor(GRID_COLOR);
-                g.drawRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                tilesCollection.add(new TileRenderer(block, x, y, tileAppearances));
             }
         }
+        enviromentCollection.add(tilesCollection);
 
-        drawDecorations(g);
+        RenderCollection decorationsCollection = new RenderCollection();
+        for(Decoration decoration : decorations){
+            decorationsCollection.add(new DecorationRenderer(decoration));
+        }
+        enviromentCollection.add(decorationsCollection);
 
-        // draw bombs
-        for (Bomb b : frameBombs) {
-            int bx = b.tileX * TILE_SIZE;
-            int by = b.tileY * TILE_SIZE;
-            g.setColor(Color.BLACK);
-            int pad = TILE_SIZE / 6;
-            g.fillOval(bx + pad, by + pad, TILE_SIZE - pad * 2, TILE_SIZE - pad * 2);
+
+        RenderCollection bombCollection = new RenderCollection();
+        for (Bomb bomb : frameBombs) {
+            bombCollection.add(new BombRenderer(bomb.tileX, bomb.tileY));
+        }
+        for (int[] bomb : frameServerBombs){
+            bombCollection.add(new BombRenderer(bomb[0], bomb[1]));
         }
 
-        // draw bombs from server
-        for (int[] bomb : frameServerBombs) {
-            int bx = bomb[0] * TILE_SIZE;
-            int by = bomb[1] * TILE_SIZE;
-            g.setColor(Color.BLACK);
-            int pad = TILE_SIZE / 6;
-            g.fillOval(bx + pad, by + pad, TILE_SIZE - pad * 2, TILE_SIZE - pad * 2);
+        RenderCollection powerupCollection = new RenderCollection();
+        for (Powerup p : framePowerups){
+            powerupCollection.add(new PowerUpRenderer(p));
         }
 
-        // draw powerups
-        for (Powerup p : framePowerups) {
-            g.setColor(p.kind.color());
-            int pad = TILE_SIZE / 4;
-            g.fillRoundRect(p.getX() + pad, p.getY() + pad, TILE_SIZE - pad * 2, TILE_SIZE - pad * 2, 8, 8);
-            g.setColor(Color.WHITE);
-            g.drawString(p.kind.label(), p.getX() + pad + 2, p.getY() + TILE_SIZE - pad - 3);
-        }
-
-        // draw explosions
+        RenderCollection explosionsCollection = new RenderCollection();
         for (Explosion ex : frameExplosions) {
-            g.setColor(new Color(255, 140, 0));
-            for (int[] t : ex.tiles) {
-                int tx = t[0] * TILE_SIZE;
-                int ty = t[1] * TILE_SIZE;
-                g.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
-            }
+            explosionsCollection.add(new ExplosionRenderer(ex));
         }
 
-        // Draw local player
-        int playerX = player.getX();
-        int playerY = player.getY();
-        g.setColor(player.alive ? player.color : Character.DEAD_COLOR);
-        g.fillOval(playerX, playerY, TILE_SIZE, TILE_SIZE);
-
-        // Draw player name label
-        Graphics2D g2 = (Graphics2D) g.create();
-        g2.setColor(Color.WHITE);
-        g2.setFont(new Font("SansSerif", Font.BOLD, 10));
-        g2.drawString(player.name, playerX, playerY - 2);
-        g2.dispose();
-
-        // Draw remote players
+        RenderCollection playersCollection = new RenderCollection();
+        playersCollection.add(new PlayerRenderer(player.getX(), player.getY(), player.color, player.alive, player.name));
         List<RemotePlayer> frameRemotePlayers = new ArrayList<>(remotePlayers.values());
         for (RemotePlayer rp : frameRemotePlayers) {
-            g.setColor(rp.alive ? rp.color : Character.DEAD_COLOR);
-            g.fillOval(rp.x, rp.y, TILE_SIZE, TILE_SIZE);
-
-            // Draw player name label
-            g2 = (Graphics2D) g.create();
-            g2.setColor(Color.WHITE);
-            g2.setFont(new Font("SansSerif", Font.BOLD, 10));
-            g2.drawString(rp.name, rp.x, rp.y - 2);
-            g2.dispose();
+            playersCollection.add(new PlayerRenderer(rp.x, rp.y, rp.color, rp.alive, rp.name));
         }
 
-        // Draw NPCs
+        RenderCollection npcCollection = new RenderCollection();
         for (NPC npc : frameNpcs) {
-            if (!npc.alive) continue;
-            int nx = npc.getX();
-            int ny = npc.getY();
-            int pad = TILE_SIZE / 6;
-            g.setColor(npc.color);
-            g.fillOval(nx + pad, ny + pad, TILE_SIZE - pad * 2, TILE_SIZE - pad * 2);
-            g.setColor(Color.BLACK);
-            g.fillRect(nx + TILE_SIZE / 3, ny + TILE_SIZE / 3, 4, 4);
-            g.fillRect(nx + TILE_SIZE / 2 + 2, ny + TILE_SIZE / 3, 4, 4);
-
-            g2 = (Graphics2D) g.create();
-            g2.setColor(Color.WHITE);
-            g2.setFont(new Font("SansSerif", Font.BOLD, 10));
-            g2.drawString(npc.name, nx, ny - 2);
-            g2.dispose();
+            npcCollection.add(new NPCRenderer(npc));
         }
+
+        RenderCollection charactersCollection = new RenderCollection();
+        charactersCollection.add(playersCollection);
+        charactersCollection.add(npcCollection);
+
+        RenderCollection gameScene = new RenderCollection();
+        gameScene.add(enviromentCollection);
+        gameScene.add(bombCollection);
+        gameScene.add(powerupCollection);
+        gameScene.add(explosionsCollection);
+        gameScene.add(charactersCollection);
 
         // if dead, draw retry overlay
         if (!player.alive) {
-            Graphics2D g2d = (Graphics2D) g.create();
-            g2d.setColor(new Color(0, 0, 0, 160));
-            g2d.fillRect(0, 0, getWidth(), getHeight());
-            g2d.setColor(Color.WHITE);
-            g2d.setFont(new Font("SansSerif", Font.BOLD, 28));
-            String msg = "You Died";
-            String hint = "Press R to Retry";
-            int mw = g2d.getFontMetrics().stringWidth(msg);
-            int hw = g2d.getFontMetrics().stringWidth(hint);
-            g2d.drawString(msg, (getWidth() - mw) / 2, getHeight() / 2 - 10);
-            g2d.drawString(hint, (getWidth() - hw) / 2, getHeight() / 2 + 30);
-            g2d.dispose();
+            gameScene.add(new DeathOverlayRenderer(getWidth(), getHeight()));
         }
+        gameScene.draw(g);
     }
 
     /**
