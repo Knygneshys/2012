@@ -453,6 +453,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
             case "RIGHT" -> player.moveAssisted(player.moveSpeed, 0, map);
             case "BOMB" -> placeBomb(player);
             case "RESET" -> restartRound();
+            case "NEWMAP" -> newMap();
             case "LOBBY" -> returnToLobby();
             case "SAVE" -> saveCheckpoint(null);
             case "LOAD" -> {
@@ -595,6 +596,20 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         restore(start.get());
         broadcastNotice("Round restarted");
         log.info("Round restarted from its starting snapshot");
+    }
+
+    /**
+     * Starts the round again on a <b>new random map</b> (new walls, new NPC
+     * spawn points) without going through the lobby. The way out when the same
+     * map keeps ending the same way, e.g. an NPC that spawns next to a player.
+     * Checkpoints of the old map are dropped and a new round-start snapshot is
+     * taken, so Restart then replays this new map.
+     */
+    public synchronized void newMap() {
+        if (phase != GamePhase.PLAYING) return;
+        resetGame();   // PLAYING, so this also records the new round-start snapshot
+        broadcastNotice("New map");
+        log.info("New map started");
     }
 
     /**

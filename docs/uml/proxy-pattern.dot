@@ -50,7 +50,7 @@ digraph ProxyPattern {
       <tr><td><b>ConsoleInterpreter</b></td></tr>
     </table>>];
 
-  RuleNote [shape=note, style=filled, fillcolor="#fffbe6", fontsize=10, label="handlePlayerInput(session, msg):\l  START / RESET / LOBBY / SAVE / LOAD and not host → send denied, stop\l  player dead → drop\l  move sooner than MIN_MOVE_INTERVAL_MS → drop\l  otherwise → realServer.handlePlayerInput(session, msg)\l"];
+  RuleNote [shape=note, style=filled, fillcolor="#fffbe6", fontsize=10, label="handlePlayerInput(session, msg):\l  START / RESET / NEWMAP / LOBBY / SAVE / LOAD and not host → send denied, stop\l  player dead → drop\l  move sooner than MIN_MOVE_INTERVAL_MS → drop\l  otherwise → realServer.handlePlayerInput(session, msg)\l"];
   ConsoleNote [shape=note, style=filled, fillcolor="#fffbe6", fontsize=10, label="Trusted operator console:\luses GameServer directly,\ldeliberately bypassing the proxy.\l"];
 
   // GoF layout: Client and Subject on top, Proxy and RealSubject below.

@@ -3,6 +3,7 @@ package com.example.client;
 import com.example.client.command.BackToLobbyCommand;
 import com.example.client.command.CommandDispatcher;
 import com.example.client.command.LoadCheckpointCommand;
+import com.example.client.command.NewMapCommand;
 import com.example.client.command.SaveCheckpointCommand;
 import com.example.client.command.OpenPauseMenuCommand;
 import com.example.client.command.ResetGameCommand;
@@ -113,6 +114,7 @@ public class GameController {
                 new BackToLobbyCommand(networkClient),
                 new SaveCheckpointCommand(networkClient),
                 new LoadCheckpointCommand(networkClient),
+                new NewMapCommand(networkClient),
                 this::leave);
         mapPanel.setMenu(menu);
         commandDispatcher.register(KeyEvent.VK_ESCAPE, new OpenPauseMenuCommand(menu));

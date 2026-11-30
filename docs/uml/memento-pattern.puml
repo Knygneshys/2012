@@ -80,7 +80,7 @@ CheckpointHistory o--> "0..6" GameMemento : stores (round start + 5)
 SaveExpression ..> GameServer : saveCheckpoint()
 LoadExpression ..> GameServer : loadCheckpoint()
 SavesExpression ..> GameServer : listCheckpoints()
-GameServerProxy ..> GameServer : SAVE / LOAD / RESET\n(host only)
+GameServerProxy ..> GameServer : SAVE / LOAD / RESET / NEWMAP\n(host only)
 
 note right of CheckpointHistory
   Sees only GameMemento (label + time):
@@ -92,6 +92,7 @@ note left of GameServer
   restartRound(): restore(roundStart)  -> same map
   SAVE (F5):  checkpoints.push(createMemento(...))
   LOAD (F9):  restore(checkpoints.latest())
-  Back to lobby / reset: new map, history cleared
+  NEWMAP (N) / lobby / reset: new map,
+     history cleared, new round start
 end note
 @enduml

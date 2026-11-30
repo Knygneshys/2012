@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <ul>
  *   <li><b>Host-only actions</b> — the first player to join is the host, and only
  *       the host may {@code START} the game from the lobby, {@code RESET} the
- *       round, {@code SAVE} / {@code LOAD} a checkpoint, or send everyone back
+ *       round, start a {@code NEWMAP}, {@code SAVE} / {@code LOAD} a checkpoint, or send everyone back
  *       to the {@code LOBBY}. When the host leaves, the role
  *       passes to the player who joined next.</li>
  *   <li><b>Rate limiting</b> — every move message moves a player by its full
@@ -54,6 +54,7 @@ public class GameServerProxy implements GameService {
     /** Actions only the host may perform, with the explanation sent to anyone else. */
     private static final Map<String, String> HOST_ONLY_ACTIONS = Map.of(
             "RESET", "restart the round",
+            "NEWMAP", "start a new map",
             "START", "start the game",
             "LOBBY", "end the round",
             "SAVE", "save a checkpoint",

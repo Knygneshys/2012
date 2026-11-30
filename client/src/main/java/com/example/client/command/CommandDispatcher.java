@@ -22,6 +22,7 @@ public class CommandDispatcher {
         commands.put(KeyEvent.VK_SPACE, new PlaceBombCommand(networkClient));
         commands.put(KeyEvent.VK_R, new ResetGameCommand(networkClient));
         commands.put(KeyEvent.VK_ENTER, new StartGameCommand(networkClient));
+        commands.put(KeyEvent.VK_N, new NewMapCommand(networkClient));
         commands.put(KeyEvent.VK_F5, new SaveCheckpointCommand(networkClient));
         commands.put(KeyEvent.VK_F9, new LoadCheckpointCommand(networkClient));
     }

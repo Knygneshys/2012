@@ -473,7 +473,7 @@ public class MapPanel extends JPanel {
         } else if (!player.alive) {
             // if dead, draw retry overlay
             overlayCollection.add(new DeathOverlayRenderer(getWidth(), getHeight(),
-                    isLocalHost() ? "Press R to restart the round" : "Spectating - waiting for the host"));
+                    isLocalHost() ? "R restart level  \u00b7  N new map" : "Spectating - waiting for the host"));
         }
         String currentNotice = notice;
         if (currentNotice != null && System.currentTimeMillis() < noticeUntil) {

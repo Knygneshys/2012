@@ -47,10 +47,10 @@ digraph MementoPattern {
   Proxy [label=<
     <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#f5f5f5">
       <tr><td><b>GameServerProxy</b></td></tr>
-      <tr><td sides="t">SAVE / LOAD / RESET are host-only</td></tr>
+      <tr><td sides="t">SAVE / LOAD / RESET / NEWMAP are host-only</td></tr>
     </table>>];
 
-  FlowNote [shape=note, style=filled, fillcolor="#fffbe6", fontsize=10, label="restartRound(): restore(roundStart) → same map\lSAVE (F5): checkpoints.push(createMemento(...))\lLOAD (F9): restore(checkpoints.latest())\lBack to lobby / reset: new map, history cleared\l"];
+  FlowNote [shape=note, style=filled, fillcolor="#fffbe6", fontsize=10, label="restartRound(): restore(roundStart) → same map\lSAVE (F5): checkpoints.push(createMemento(...))\lLOAD (F9): restore(checkpoints.latest())\lNEWMAP (N) / lobby / reset: new map,\l   history cleared, new round start\l"];
   CareNote [shape=note, style=filled, fillcolor="#fffbe6", fontsize=10, label="Sees only GameMemento (label + time):\lstores and returns snapshots without\lbeing able to read or change them.\l"];
 
   { rank=same; Console; Originator; Proxy; }
@@ -58,7 +58,7 @@ digraph MementoPattern {
   { rank=same; Wide; CareNote; FlowNote; }
 
   Console    -> Originator [style=dashed, arrowhead=vee, xlabel="save / load / saves"];
-  Proxy      -> Originator [style=dashed, arrowhead=vee, xlabel="SAVE / LOAD / RESET"];
+  Proxy      -> Originator [style=dashed, arrowhead=vee, xlabel="SAVE / LOAD / RESET / NEWMAP"];
   Originator -> Caretaker  [arrowhead=vee, arrowtail=diamond, dir=both, headlabel="1", labeldistance=2, xlabel="checkpoints"];
   Caretaker  -> Narrow     [arrowhead=vee, arrowtail=odiamond, dir=both, headlabel="0..6", labeldistance=2.5, xlabel="stores"];
   Narrow     -> Wide       [dir=back, style=dashed, arrowtail=onormal, xlabel="«implements»"];

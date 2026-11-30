@@ -48,7 +48,7 @@ public class InGameMenu {
     public InGameMenu(NetworkClient networkClient, BooleanSupplier inLobby,
                       Supplier<String> themeLabel, IntConsumer changeTheme,
                       Command startCommand, Command restartCommand, Command lobbyCommand,
-                      Command saveCommand, Command loadCommand,
+                      Command saveCommand, Command loadCommand, Command newMapCommand,
                       Runnable leaveAction) {
         BooleanSupplier always = () -> true;
         BooleanSupplier hostInLobby = () -> networkClient.isHost() && inLobby.getAsBoolean();
@@ -56,7 +56,8 @@ public class InGameMenu {
 
         items.add(new Item(() -> "Resume", always, this::close, null));
         items.add(new Item(() -> "Start game", hostInLobby, startCommand::execute, null));
-        items.add(new Item(() -> "Restart round", hostPlaying, restartCommand::execute, null));
+        items.add(new Item(() -> "Restart level", hostPlaying, restartCommand::execute, null));
+        items.add(new Item(() -> "New map", hostPlaying, newMapCommand::execute, null));
         items.add(new Item(() -> "Save checkpoint", hostPlaying, saveCommand::execute, null));
         items.add(new Item(() -> "Load checkpoint", hostPlaying, loadCommand::execute, null));
         items.add(new Item(() -> "Back to lobby", hostPlaying, lobbyCommand::execute, null));
