@@ -28,6 +28,16 @@ public class DecorationRenderer implements Renderable {
             g.setColor(Color.BLACK);
             g.drawRect(x + 10, y + 7, 20, 26);
 
+        } else if (style.getName().equals("CACTUS")) {
+            g.setColor(style.getColor());
+            g.fillRoundRect(x + 16, y + 6, 8, 30, 8, 8);      // trunk
+            g.fillRoundRect(x + 8, y + 14, 6, 12, 6, 6);      // left arm
+            g.fillRect(x + 8, y + 22, 10, 4);
+            g.fillRoundRect(x + 26, y + 10, 6, 12, 6, 6);     // right arm
+            g.fillRect(x + 22, y + 18, 10, 4);
+            g.setColor(style.getColor().darker());
+            g.drawLine(x + 20, y + 9, x + 20, y + 33);
+
         } else if (style.getName().equals("SNOWMAN")) {
             // Body
             g.setColor(style.getColor());

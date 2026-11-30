@@ -16,11 +16,12 @@ import javax.swing.JPanel;
 import javax.swing.Timer;
 import com.example.client.factories.MapElementFactory;
 import com.example.client.bridge.MapElementFactoryBridge;
-import com.example.client.bridge.IceTileTheme;
+import com.example.client.bridge.Theme;
 
 public class MapPanel extends JPanel {
-    private final MapElementFactory mapElementFactory;
-    private final TileAppearanceFactory tileAppearances;
+    private MapElementFactory mapElementFactory;
+    private TileAppearanceFactory tileAppearances;
+    private Theme theme;
     public static final int TILE_SIZE = 40;
 
     private TileType[][] map;
@@ -40,13 +41,27 @@ public class MapPanel extends JPanel {
     private final Timer timer;
 
     private static final int TICK_MS = 100;
+    private static final int NOTICE_MS = 2500;
+    /** Server bomb fuse, used to scale the blast preview's urgency. */
+    private static final int FUSE_MS = 2000;
+
+    // Host / access-control info from the server's protection proxy
+    private volatile int hostPlayerId = -1;
+    private volatile int localPlayerId = -1;
+    private volatile String notice;
+    private volatile long noticeUntil;
+
+    // Lobby (set by HudStateObserver)
+    private volatile boolean lobby;
+    private volatile List<String> lobbyPlayers = List.of();
+
+    private final CharacterSprite sprites = new CharacterSprite();
+    private InGameMenu menu;
 
     public MapPanel(TileType[][] map, Player player) {
         this.player = player;
-        this.mapElementFactory = new MapElementFactoryBridge(new IceTileTheme());
-        this.tileAppearances = new TileAppearanceFactory(mapElementFactory);
-        setMap(map);
-        generateDecorations();
+        this.map = map;
+        applyTheme(Theme.loadSaved());
         setPreferredSize(new Dimension(
                 DemoMapFactory.MAP_WIDTH * TILE_SIZE,
                 DemoMapFactory.MAP_HEIGHT * TILE_SIZE
@@ -91,6 +106,72 @@ public class MapPanel extends JPanel {
         }
     }
 
+
+    /** Updates who the host is, so the host's name gets a star and the death overlay shows the right hint. */
+    public void setHostInfo(int hostPlayerId, int localPlayerId) {
+        this.hostPlayerId = hostPlayerId;
+        this.localPlayerId = localPlayerId;
+        repaint();
+    }
+
+    /** Shows a short banner at the top of the map, e.g. when the server refuses an action. */
+    public void showNotice(String text) {
+        this.notice = text;
+        this.noticeUntil = System.currentTimeMillis() + NOTICE_MS;
+        repaint();
+    }
+
+    /** Switches the lobby overlay on or off; {@code playerLabels} are the names listed in it. */
+    public void setLobby(boolean lobby, List<String> playerLabels) {
+        this.lobby = lobby;
+        this.lobbyPlayers = List.copyOf(playerLabels);
+    }
+
+    public boolean isLobby() {
+        return lobby;
+    }
+
+    /** The Esc menu to draw on top of everything else. */
+    public void setMenu(InGameMenu menu) {
+        this.menu = menu;
+    }
+
+    public Theme getTheme() {
+        return theme;
+    }
+
+    /** Switches to the next (dir = 1) or previous (dir = -1) theme and remembers it. */
+    public void cycleTheme(int dir) {
+        applyTheme(theme.step(dir));
+        theme.save();
+        repaint();
+    }
+
+    /**
+     * Bridge pattern: swapping the {@link com.example.client.bridge.TileTheme}
+     * behind the bridge re-skins the whole map; walls, floor, decorations and
+     * the cached tile colours are rebuilt from it.
+     */
+    private void applyTheme(Theme newTheme) {
+        this.theme = newTheme;
+        this.mapElementFactory = new MapElementFactoryBridge(newTheme.create());
+        this.tileAppearances = new TileAppearanceFactory(mapElementFactory);
+        setMap(map);
+        generateDecorations();
+    }
+
+    /** Stops the repaint timer once this panel is no longer shown. */
+    public void stop() {
+        timer.stop();
+    }
+
+    private boolean isLocalHost() {
+        return localPlayerId != -1 && localPlayerId == hostPlayerId;
+    }
+
+    private String labelFor(String name, int playerId) {
+        return playerId != -1 && playerId == hostPlayerId ? "\u2605 " + name : name;
+    }
 
     public TileType[][] getMap() {
         return map;
@@ -291,6 +372,19 @@ public class MapPanel extends JPanel {
     }
 
 
+    /**
+     * Builds this frame's scene as a Composite tree of {@link Renderable}s and
+     * draws it with one call. Tree, back to front:
+     * <pre>
+     * gameScene
+     *  ├─ environment ── tiles, decorations, blast preview
+     *  ├─ bombs
+     *  ├─ powerups
+     *  ├─ explosions
+     *  ├─ characters ─── NPCs, then players (local player last, on top)
+     *  └─ overlays ───── lobby | death screen, notice banner, Esc menu
+     * </pre>
+     */
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
@@ -299,11 +393,13 @@ public class MapPanel extends JPanel {
         // on the socket thread while this runs on the event dispatch thread,
         // and iterating a collection that changes mid paint aborts the frame.
         Block[][] frameBlocks = blocks;
+        TileType[][] frameMap = map;
         List<int[]> frameServerBombs = serverBombs;
         List<Explosion> frameExplosions = new ArrayList<>(explosions);
         List<Powerup> framePowerups = new ArrayList<>(powerups);
         List<NPC> frameNpcs = new ArrayList<>(npcs.values());
         List<Bomb> frameBombs = new ArrayList<>(bombs);
+        List<RemotePlayer> frameRemotePlayers = new ArrayList<>(remotePlayers.values());
 
         RenderCollection enviromentCollection = new RenderCollection();
 
@@ -317,22 +413,22 @@ public class MapPanel extends JPanel {
         enviromentCollection.add(tilesCollection);
 
         RenderCollection decorationsCollection = new RenderCollection();
-        for(Decoration decoration : decorations){
+        for (Decoration decoration : decorations) {
             decorationsCollection.add(new DecorationRenderer(decoration));
         }
         enviromentCollection.add(decorationsCollection);
-
+        enviromentCollection.add(new BlastPreviewRenderer(frameServerBombs, frameMap, FUSE_MS));
 
         RenderCollection bombCollection = new RenderCollection();
         for (Bomb bomb : frameBombs) {
             bombCollection.add(new BombRenderer(bomb.tileX, bomb.tileY));
         }
-        for (int[] bomb : frameServerBombs){
+        for (int[] bomb : frameServerBombs) {
             bombCollection.add(new BombRenderer(bomb[0], bomb[1]));
         }
 
         RenderCollection powerupCollection = new RenderCollection();
-        for (Powerup p : framePowerups){
+        for (Powerup p : framePowerups) {
             powerupCollection.add(new PowerUpRenderer(p));
         }
 
@@ -341,21 +437,49 @@ public class MapPanel extends JPanel {
             explosionsCollection.add(new ExplosionRenderer(ex));
         }
 
-        RenderCollection playersCollection = new RenderCollection();
-        playersCollection.add(new PlayerRenderer(player.getX(), player.getY(), player.color, player.alive, player.name));
-        List<RemotePlayer> frameRemotePlayers = new ArrayList<>(remotePlayers.values());
-        for (RemotePlayer rp : frameRemotePlayers) {
-            playersCollection.add(new PlayerRenderer(rp.x, rp.y, rp.color, rp.alive, rp.name));
-        }
+        // Sprite keys of everything on the map this frame, so animation state
+        // for characters that have gone is forgotten.
+        Set<String> onMap = new HashSet<>();
 
         RenderCollection npcCollection = new RenderCollection();
         for (NPC npc : frameNpcs) {
-            npcCollection.add(new NPCRenderer(npc));
+            if (npc.alive) onMap.add(NPCRenderer.spriteKey(npc));
+            npcCollection.add(new NPCRenderer(npc, sprites));
         }
 
+        RenderCollection playersCollection = new RenderCollection();
+        for (RemotePlayer rp : frameRemotePlayers) {
+            String key = "p" + rp.id;
+            onMap.add(key);
+            playersCollection.add(new PlayerRenderer(sprites, key, rp.x, rp.y, rp.color, rp.alive,
+                    labelFor(rp.name, rp.id)));
+        }
+        onMap.add("local");
+        playersCollection.add(new PlayerRenderer(sprites, "local", player.getX(), player.getY(),
+                player.color, player.alive, labelFor(player.name, localPlayerId)));
+
+        // NPCs first so players are drawn on top of them
         RenderCollection charactersCollection = new RenderCollection();
-        charactersCollection.add(playersCollection);
         charactersCollection.add(npcCollection);
+        charactersCollection.add(playersCollection);
+
+        RenderCollection overlayCollection = new RenderCollection();
+        if (lobby) {
+            overlayCollection.add(new LobbyOverlayRenderer(getWidth(), getHeight(), lobbyPlayers, isLocalHost()));
+        } else if (!player.alive) {
+            // if dead, draw retry overlay
+            overlayCollection.add(new DeathOverlayRenderer(getWidth(), getHeight(),
+                    isLocalHost() ? "Press R to restart the round" : "Spectating - waiting for the host"));
+        }
+        String currentNotice = notice;
+        if (currentNotice != null && System.currentTimeMillis() < noticeUntil) {
+            overlayCollection.add(new NoticeRenderer(currentNotice, getWidth()));
+        }
+        InGameMenu currentMenu = menu;
+        if (currentMenu != null && currentMenu.isOpen()) {
+            int w = getWidth(), h = getHeight();
+            overlayCollection.add(menuGraphics -> currentMenu.paint(menuGraphics, w, h));
+        }
 
         RenderCollection gameScene = new RenderCollection();
         gameScene.add(enviromentCollection);
@@ -363,12 +487,10 @@ public class MapPanel extends JPanel {
         gameScene.add(powerupCollection);
         gameScene.add(explosionsCollection);
         gameScene.add(charactersCollection);
-
-        // if dead, draw retry overlay
-        if (!player.alive) {
-            gameScene.add(new DeathOverlayRenderer(getWidth(), getHeight()));
-        }
+        gameScene.add(overlayCollection);
         gameScene.draw(g);
+
+        sprites.retain(onMap);
     }
 
     /**

@@ -8,10 +8,17 @@ import java.awt.Font;
 public class DeathOverlayRenderer implements Renderable {
     private final int width;
     private final int height;
+    private final String hint;
 
     public DeathOverlayRenderer(int width, int height){
+        this(width, height, "Press R to Retry");
+    }
+
+    /** @param hint second line, e.g. "Press R to restart the round" for the host or a spectating note for others */
+    public DeathOverlayRenderer(int width, int height, String hint){
         this.width = width;
         this.height = height;
+        this.hint = hint;
     }
     @Override
     public void draw(Graphics g){
@@ -21,7 +28,6 @@ public class DeathOverlayRenderer implements Renderable {
         g2d.setColor(Color.WHITE);
         g2d.setFont(new Font("SansSerif", Font.BOLD, 28));
         String msg = "You Died";
-        String hint = "Press R to Retry";
         int mw = g2d.getFontMetrics().stringWidth(msg);
         int hw = g2d.getFontMetrics().stringWidth(hint);
         g2d.drawString(msg, (width - mw) / 2, height / 2 - 10);

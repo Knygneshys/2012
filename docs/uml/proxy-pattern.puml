@@ -1,0 +1,118 @@
+@startuml proxy-pattern
+title Proxy pattern (GoF) - Protection Proxy in front of GameServer
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package com.example.server {
+
+  class GameFacade <<Client>> {
+    - gameServer : GameService
+    + handleMessage(session : WebSocketSession, payload : String) : void
+    + disconnect(session : WebSocketSession) : void
+    + getStatus() : Map<String, Object>
+    + getPlayers() : List<Map<String, Object>>
+  }
+
+  interface GameService <<Subject>> {
+    + handlePlayerJoin(session : WebSocketSession, msg : PlayerJoinMessage) : void
+    + handlePlayerInput(session : WebSocketSession, msg : PlayerInputMessage) : void
+    + handleSessionClosed(session : WebSocketSession) : void
+    + getPhase() : GamePhase
+    + isRunning() : boolean
+    + getPort() : int
+    + getConnectedPlayerCount() : int
+    + getMaxPlayers() : int
+    + getPlayerSummaryList() : List<Map<String, Object>>
+  }
+
+  class GameServer <<RealSubject>> {
+    - players : Map<Integer, ServerPlayer>
+    - phase : GamePhase
+    + handlePlayerJoin(session, msg) : void
+    + handlePlayerInput(session, msg) : void
+    + handleSessionClosed(session) : void
+    + getPhase() : GamePhase
+    + isRunning() : boolean
+    + getPort() : int
+    + getConnectedPlayerCount() : int
+    + getMaxPlayers() : int
+    + getPlayerSummaryList() : List<Map<String, Object>>
+    .. not on GameService ..
+    + resetGame() : void
+    + startGame() : void
+    + returnToLobby() : void
+    + getPlayerIdForSession(sessionId : String) : Integer
+    + getPlayerIds() : List<Integer>
+    + isPlayerAlive(playerId : int) : boolean
+  }
+}
+
+package com.example.server.proxy {
+  class GameServerProxy <<Proxy>> {
+    - {static} HOST_ONLY_ACTIONS : Map<String, String>
+    - {static} MOVE_ACTIONS : Set<String>
+    - realServer : GameServer
+    - members : Map<Integer, WebSocketSession>
+    - lastMoveAt : Map<Integer, Long>
+    - hostPlayerId : int
+    + GameServerProxy(realServer : GameServer)
+    + handlePlayerJoin(session, msg) : void
+    + handlePlayerInput(session, msg) : void
+    + handleSessionClosed(session) : void
+    + getPhase() : GamePhase
+    + isRunning() : boolean
+    + getPort() : int
+    + getConnectedPlayerCount() : int
+    + getMaxPlayers() : int
+    + getPlayerSummaryList() : List<Map<String, Object>>
+    + getHostPlayerId() : int
+    - allowMove(playerId : int) : boolean
+    - broadcastHost(message : String) : void
+    - send(session : WebSocketSession, message : AccessControlMessage) : void
+  }
+}
+
+package com.example.server.network {
+  class AccessControlMessage {
+    + hostPlayerId : int
+    + denied : boolean
+    + action : String
+    + message : String
+    + {static} hostUpdate(hostPlayerId : int, message : String) : AccessControlMessage
+    + {static} denied(hostPlayerId : int, action : String, message : String) : AccessControlMessage
+  }
+}
+
+package com.example.server.interpreter {
+  class ConsoleInterpreter
+}
+
+GameFacade --> "1" GameService : gameServer
+GameService <|.. GameServer
+GameService <|.. GameServerProxy
+GameServerProxy --> "1" GameServer : realServer
+GameServerProxy ..> AccessControlMessage : <<create>>
+ConsoleInterpreter --> "1" GameServer : server
+
+note right of GameServerProxy
+  handlePlayerInput(session, msg):
+    START / RESET / LOBBY and not host -> send denied, stop
+    player dead -> drop
+    move sooner than MIN_MOVE_INTERVAL_MS -> drop
+    otherwise -> realServer.handlePlayerInput(session, msg)
+end note
+
+note bottom of ConsoleInterpreter
+  Trusted operator console:
+  uses GameServer directly,
+  deliberately bypassing the proxy.
+end note
+
+note left of GameService
+  Only what clients use. Privileged
+  operations (resetGame, startGame,
+  returnToLobby) are not exposed, so
+  nothing reaches them unchecked.
+end note
+@enduml
