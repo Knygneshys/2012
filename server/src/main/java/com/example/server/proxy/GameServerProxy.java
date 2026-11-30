@@ -2,6 +2,7 @@ package com.example.server.proxy;
 
 import com.example.server.GameConstants;
 import com.example.server.GameLogger;
+import com.example.server.GamePhase;
 import com.example.server.GameServer;
 import com.example.server.GameService;
 import com.example.server.network.AccessControlMessage;
@@ -175,38 +176,8 @@ public class GameServerProxy implements GameService {
     // ---- Requests with no access rules are forwarded unchanged ----
 
     @Override
-    public void resetGame() {
-        realServer.resetGame();
-    }
-
-    @Override
-    public void startGame() {
-        realServer.startGame();
-    }
-
-    @Override
-    public void returnToLobby() {
-        realServer.returnToLobby();
-    }
-
-    @Override
-    public com.example.server.GamePhase getPhase() {
+    public GamePhase getPhase() {
         return realServer.getPhase();
-    }
-
-    @Override
-    public Integer getPlayerIdForSession(String sessionId) {
-        return realServer.getPlayerIdForSession(sessionId);
-    }
-
-    @Override
-    public List<Integer> getPlayerIds() {
-        return realServer.getPlayerIds();
-    }
-
-    @Override
-    public boolean isPlayerAlive(int playerId) {
-        return realServer.isPlayerAlive(playerId);
     }
 
     @Override

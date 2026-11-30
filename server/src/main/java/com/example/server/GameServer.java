@@ -78,7 +78,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
     public GameServer() {
         this.map = ServerMapFactory.createDefaultMap();
         spawnNpcs();
-        this.gameMediator = new GameRoundMediator(players, npcs, bombs, explosions, map);
+        this.gameMediator = new GameRoundMediator(players, npcs, bombs, explosions, map, this::maybeSpawnPowerup);
         for (ServerNpc npc : npcs) npc.setMediator(gameMediator);
         powerUpHandler.setMediator(gameMediator);
     }
@@ -491,7 +491,6 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         return count;
     }
 
-    @Override
     public synchronized void resetGame() {
         map = ServerMapFactory.createDefaultMap();
         bombs.clear();
@@ -499,7 +498,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         powerUpHandler.clear();
         spawnNpcs();
         // Re-create mediator so it holds the new map reference after reset
-        this.gameMediator = new GameRoundMediator(players, npcs, bombs, explosions, map);
+        this.gameMediator = new GameRoundMediator(players, npcs, bombs, explosions, map, this::maybeSpawnPowerup);
         for (ServerNpc npc : npcs) npc.setMediator(gameMediator);
         for (ServerPlayer p : players.values()) {
             p.reset();
@@ -508,26 +507,24 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         log.info("Game reset!");
     }
 
-    @Override
+    /** The player id a session was given on join, or null if it has none. Used by GameServerProxy. */
     public Integer getPlayerIdForSession(String sessionId) {
         return sessionIdToPlayerId.get(sessionId);
     }
 
-    @Override
+    /** Ids of every player currently in the game, in join order. Used by GameServerProxy. */
     public List<Integer> getPlayerIds() {
         synchronized (players) {
             return new ArrayList<>(players.keySet());
         }
     }
 
-    @Override
     public boolean isPlayerAlive(int playerId) {
         ServerPlayer p = players.get(playerId);
         return p != null && p.alive;
     }
 
     /** Starts a fresh round from the lobby. Does nothing if a round is already running. */
-    @Override
     public synchronized void startGame() {
         if (phase == GamePhase.PLAYING) return;
         resetGame();
@@ -536,7 +533,6 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
     }
 
     /** Ends the round and sends everyone back to the lobby with a fresh map. */
-    @Override
     public synchronized void returnToLobby() {
         resetGame();
         phase = GamePhase.LOBBY;

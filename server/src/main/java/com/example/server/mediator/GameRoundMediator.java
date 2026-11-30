@@ -10,6 +10,7 @@ import com.example.server.model.blocks.ServerBlock;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 /**
  * Concrete Mediator.
@@ -36,6 +37,8 @@ public class GameRoundMediator implements GameEventMediator {
     private final List<ServerBomb> bombs;
     private final List<ServerExplosion> explosions;
     private final ServerBlock[][] map;
+    /** Told the tile (x, y) of every breakable wall a blast destroys, e.g. to drop a powerup there. */
+    private final BiConsumer<Integer, Integer> onBlockDestroyed;
 
     public GameRoundMediator(
             Map<Integer, ServerPlayer> players,
@@ -43,11 +46,22 @@ public class GameRoundMediator implements GameEventMediator {
             List<ServerBomb> bombs,
             List<ServerExplosion> explosions,
             ServerBlock[][] map) {
+        this(players, npcs, bombs, explosions, map, (x, y) -> { });
+    }
+
+    public GameRoundMediator(
+            Map<Integer, ServerPlayer> players,
+            List<ServerNpc> npcs,
+            List<ServerBomb> bombs,
+            List<ServerExplosion> explosions,
+            ServerBlock[][] map,
+            BiConsumer<Integer, Integer> onBlockDestroyed) {
         this.players    = players;
         this.npcs       = npcs;
         this.bombs      = bombs;
         this.explosions = explosions;
         this.map        = map;
+        this.onBlockDestroyed = onBlockDestroyed;
     }
 
     // -------------------------------------------------------------------------
@@ -108,6 +122,7 @@ public class GameRoundMediator implements GameEventMediator {
                 if (block.isDestructible()) {
                     ex.addTile(nx, ny);
                     map[ny][nx] = block.destroyed();
+                    onBlockDestroyed.accept(nx, ny);
                     break;
                 }
                 if (block.stopsBlast()) break;

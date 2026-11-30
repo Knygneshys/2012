@@ -10,10 +10,17 @@ import java.util.Map;
 /**
  * Proxy pattern — Subject.
  * <p>
- * The operations the outside world (through {@link GameFacade}) may perform on
- * the game. {@link GameServer} is the real subject that does the work;
+ * Exactly the operations the outside world (through {@link GameFacade}) may
+ * perform on the game, and nothing more: every way in is either checked by the
+ * proxy (the player requests) or harmless (the status getters).
+ * {@link GameServer} is the real subject that does the work;
  * {@link com.example.server.proxy.GameServerProxy} implements the same
  * interface and decides whether a request is allowed through to it.
+ * <p>
+ * Privileged operations such as {@code resetGame()} are deliberately not here.
+ * Players reach them only as actions inside {@link #handlePlayerInput}, which
+ * the proxy guards; the trusted server console calls them on
+ * {@link GameServer} directly.
  */
 public interface GameService {
 
@@ -23,21 +30,7 @@ public interface GameService {
 
     void handleSessionClosed(WebSocketSession session);
 
-    void resetGame();
-
-    void startGame();
-
-    void returnToLobby();
-
     GamePhase getPhase();
-
-    /** The player id a session was given on join, or null if it has none. */
-    Integer getPlayerIdForSession(String sessionId);
-
-    /** Ids of every player currently in the game, in join order. */
-    List<Integer> getPlayerIds();
-
-    boolean isPlayerAlive(int playerId);
 
     boolean isRunning();
 

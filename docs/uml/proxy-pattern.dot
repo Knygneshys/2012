@@ -1,0 +1,71 @@
+// Proxy pattern class diagram (same content as proxy-pattern.puml).
+// Render: dot -Tpng proxy-pattern.dot -o proxy-pattern.png
+digraph ProxyPattern {
+  graph [rankdir=TB, splines=ortho, nodesep=0.9, ranksep=0.9, fontname="Helvetica", fontsize=16,
+         label="Proxy pattern (GoF) — Protection Proxy in front of GameServer", labelloc=t, pad=0.4, bgcolor="white"];
+  node  [shape=plain, fontname="Helvetica", fontsize=11];
+  edge  [fontname="Helvetica", fontsize=10];
+
+  Client [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#f5f5f5">
+      <tr><td><i>«Client»</i></td></tr>
+      <tr><td><b>GameFacade</b></td></tr>
+      <tr><td sides="t" align="left" balign="left">- gameServer : GameService</td></tr>
+      <tr><td sides="t" align="left" balign="left">+ handleMessage(session, payload) : void<br/>+ disconnect(session) : void<br/>+ getStatus() : Map&lt;String, Object&gt;<br/>+ getPlayers() : List&lt;Map&lt;String, Object&gt;&gt;</td></tr>
+    </table>>];
+
+  Subject [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#fff7d6">
+      <tr><td><i>«interface»  «Subject»</i></td></tr>
+      <tr><td><b>GameService</b></td></tr>
+      <tr><td sides="t" align="left" balign="left">+ handlePlayerJoin(session, msg) : void<br/>+ handlePlayerInput(session, msg) : void<br/>+ handleSessionClosed(session) : void<br/>+ getPhase() : GamePhase<br/>+ isRunning() : boolean<br/>+ getPort() : int<br/>+ getConnectedPlayerCount() : int<br/>+ getMaxPlayers() : int<br/>+ getPlayerSummaryList() : List&lt;Map&gt;</td></tr>
+    </table>>];
+
+  Proxy [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#e3f0ff">
+      <tr><td><i>«Proxy»</i></td></tr>
+      <tr><td><b>GameServerProxy</b></td></tr>
+      <tr><td sides="t" align="left" balign="left">- <u>HOST_ONLY_ACTIONS</u> : Map&lt;String, String&gt;<br/>- <u>MOVE_ACTIONS</u> : Set&lt;String&gt;<br/>- realServer : GameServer<br/>- members : Map&lt;Integer, WebSocketSession&gt;<br/>- lastMoveAt : Map&lt;Integer, Long&gt;<br/>- hostPlayerId : int</td></tr>
+      <tr><td sides="t" align="left" balign="left">+ GameServerProxy(realServer : GameServer)<br/>+ handlePlayerJoin(session, msg) : void<br/>+ handlePlayerInput(session, msg) : void<br/>+ handleSessionClosed(session) : void<br/>+ getPhase() / isRunning() / getPort() ...<br/>+ getPlayerSummaryList() : List&lt;Map&gt;<br/>+ getHostPlayerId() : int<br/>- allowMove(playerId : int) : boolean<br/>- broadcastHost(message : String) : void<br/>- send(session, message : AccessControlMessage) : void</td></tr>
+    </table>>];
+
+  Real [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#e6f6e6">
+      <tr><td><i>«RealSubject»</i></td></tr>
+      <tr><td><b>GameServer</b></td></tr>
+      <tr><td sides="t" align="left" balign="left">- players : Map&lt;Integer, ServerPlayer&gt;<br/>- phase : GamePhase</td></tr>
+      <tr><td sides="t" align="left" balign="left">+ handlePlayerJoin(session, msg) : void<br/>+ handlePlayerInput(session, msg) : void<br/>+ handleSessionClosed(session) : void<br/>+ getPhase() / isRunning() / getPort() ...<br/>+ getPlayerSummaryList() : List&lt;Map&gt;</td></tr>
+      <tr><td sides="t" align="left" balign="left"><i>not on GameService:</i><br/>+ resetGame() / startGame() / returnToLobby() : void<br/>+ getPlayerIdForSession(sessionId : String) : Integer<br/>+ getPlayerIds() : List&lt;Integer&gt;<br/>+ isPlayerAlive(playerId : int) : boolean</td></tr>
+    </table>>];
+
+  Msg [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#f5f5f5">
+      <tr><td><b>AccessControlMessage</b></td></tr>
+      <tr><td sides="t" align="left" balign="left">+ hostPlayerId : int<br/>+ denied : boolean<br/>+ action : String<br/>+ message : String</td></tr>
+      <tr><td sides="t" align="left" balign="left">+ <u>hostUpdate(hostPlayerId, message)</u><br/>+ <u>denied(hostPlayerId, action, message)</u></td></tr>
+    </table>>];
+
+  Console [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#f5f5f5">
+      <tr><td><b>ConsoleInterpreter</b></td></tr>
+    </table>>];
+
+  RuleNote [shape=note, style=filled, fillcolor="#fffbe6", fontsize=10, label="handlePlayerInput(session, msg):\l  START / RESET / LOBBY and not host → send denied, stop\l  player dead → drop\l  move sooner than MIN_MOVE_INTERVAL_MS → drop\l  otherwise → realServer.handlePlayerInput(session, msg)\l"];
+  ConsoleNote [shape=note, style=filled, fillcolor="#fffbe6", fontsize=10, label="Trusted operator console:\luses GameServer directly,\ldeliberately bypassing the proxy.\l"];
+
+  // GoF layout: Client and Subject on top, Proxy and RealSubject below.
+  // Edges are declared top-down and drawn reversed (dir=back) so arrows still
+  // point at the right end.
+  { rank=same; Client; Subject; }
+  { rank=same; Proxy; Real; }
+  { rank=same; Msg; RuleNote; Console; ConsoleNote; }
+
+  Client  -> Subject [arrowhead=vee, headlabel="1", labeldistance=2, xlabel="gameServer"];
+  Subject -> Proxy   [dir=back, style=dashed, arrowtail=onormal, xlabel="«implements»"];
+  Subject -> Real    [dir=back, style=dashed, arrowtail=onormal, xlabel="«implements»"];
+  Proxy   -> Real    [arrowhead=vee, headlabel="1", labeldistance=2, xlabel="realServer"];
+  Proxy   -> Msg     [style=dashed, arrowhead=vee, xlabel="«create»"];
+  Real    -> Console [dir=back, arrowtail=vee, taillabel="1", labeldistance=2, xlabel="server"];
+  Proxy   -> RuleNote [style=dotted, arrowhead=none];
+  Console -> ConsoleNote [style=dotted, arrowhead=none];
+}
