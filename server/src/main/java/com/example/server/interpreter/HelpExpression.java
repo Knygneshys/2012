@@ -21,6 +21,7 @@ public class HelpExpression implements ConsoleExpression {
         log.info("  save [name]      - save a checkpoint of the current round");
         log.info("  load [n | name]  - load a checkpoint (latest if no argument)");
         log.info("  saves    - list saved checkpoints");
+        log.info("  seed [n] - show the map seed, or play the map for seed n");
         log.info("  help     - show this help message");
     }
 }

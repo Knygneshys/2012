@@ -15,6 +15,8 @@ public class GameStateData {
     public List<PowerupData> powerups = new ArrayList<>();
     /** {@link com.example.server.GamePhase} name: "LOBBY" or "PLAYING". */
     public String phase;
+    /** Seed the current map was generated from. */
+    public long mapSeed;
 
     public GameStateData() {
     }

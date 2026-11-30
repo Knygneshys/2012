@@ -185,6 +185,11 @@ public class GameServerProxy implements GameService {
     }
 
     @Override
+    public long getMapSeed() {
+        return realServer.getMapSeed();
+    }
+
+    @Override
     public boolean isRunning() {
         return realServer.isRunning();
     }

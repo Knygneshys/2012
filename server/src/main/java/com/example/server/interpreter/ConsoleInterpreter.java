@@ -18,6 +18,7 @@ import java.util.Scanner;
  *   line       ::= command
  *   command    ::= "status" | "players" | "bombs" | "npcs" | "reset" | "help"
  *                | "save" [ name ] | "load" [ number | name ] | "saves"
+ *                | "seed" [ number ]
  */
 public class ConsoleInterpreter implements Runnable {
 
@@ -38,6 +39,7 @@ public class ConsoleInterpreter implements Runnable {
         expressions.put("save",    new SaveExpression());
         expressions.put("load",    new LoadExpression());
         expressions.put("saves",   new SavesExpression());
+        expressions.put("seed",    new SeedExpression());
     }
 
     @Override

@@ -10,7 +10,7 @@ digraph MementoPattern {
     <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#e6f6e6">
       <tr><td><i>«Originator»</i></td></tr>
       <tr><td><b>GameServer</b></td></tr>
-      <tr><td sides="t" align="left" balign="left">- map : ServerBlock[][]<br/>- players : Map&lt;Integer, ServerPlayer&gt;<br/>- npcs : List&lt;ServerNpc&gt;<br/>- bombs : List&lt;ServerBomb&gt;<br/>- phase : GamePhase<br/>- checkpoints : CheckpointHistory</td></tr>
+      <tr><td sides="t" align="left" balign="left">- map : ServerBlock[][]<br/>- players : Map&lt;Integer, ServerPlayer&gt;<br/>- npcs : List&lt;ServerNpc&gt;<br/>- bombs : List&lt;ServerBomb&gt;<br/>- phase : GamePhase<br/>- mapSeed : MapSeed<br/>- checkpoints : CheckpointHistory</td></tr>
       <tr><td sides="t" align="left" balign="left">+ createMemento(label : String) : GameMemento<br/>+ restore(memento : GameMemento) : void<br/>+ restartRound() : void<br/>+ saveCheckpoint(label : String) : String<br/>+ loadCheckpoint(selector : String) : boolean<br/>+ listCheckpoints() : List&lt;String&gt;</td></tr>
     </table>>];
 
@@ -25,7 +25,7 @@ digraph MementoPattern {
     <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#fde8e8">
       <tr><td><i>«Memento — wide»  private static final</i></td></tr>
       <tr><td><b>GameServer.Snapshot</b></td></tr>
-      <tr><td sides="t" align="left" balign="left">- label : String<br/>- createdAt : long<br/>- phase : GamePhase<br/>- map : ServerBlock[][]<br/>- players : List&lt;PlayerState&gt;<br/>- npcs : List&lt;NpcState&gt;<br/>- bombs : List&lt;BombState&gt;<br/>- powerUps : List&lt;PowerUpState&gt;</td></tr>
+      <tr><td sides="t" align="left" balign="left">- label : String<br/>- createdAt : long<br/>- phase : GamePhase<br/>- seed : MapSeed<br/>- map : ServerBlock[][]<br/>- players : List&lt;PlayerState&gt;<br/>- npcs : List&lt;NpcState&gt;<br/>- bombs : List&lt;BombState&gt;<br/>- powerUps : List&lt;PowerUpState&gt;</td></tr>
       <tr><td sides="t" align="left" balign="left">+ label() : String<br/>+ createdAt() : long</td></tr>
       <tr><td sides="t" align="left" balign="left"><font point-size="10"><i>Nested in GameServer and private: only the<br/>originator can create it or read its fields.<br/>Fields are final and hold copies, so it never changes.</i></font></td></tr>
     </table>>];

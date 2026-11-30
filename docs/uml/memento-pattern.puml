@@ -10,6 +10,7 @@ package com.example.server {
     - npcs : List<ServerNpc>
     - bombs : List<ServerBomb>
     - phase : GamePhase
+    - mapSeed : MapSeed
     - checkpoints : CheckpointHistory
     + createMemento(label : String) : GameMemento
     + restore(memento : GameMemento) : void
@@ -23,6 +24,7 @@ package com.example.server {
     - label : String
     - createdAt : long
     - phase : GamePhase
+    - seed : MapSeed
     - map : ServerBlock[][]
     - players : List<PlayerState>
     - npcs : List<NpcState>

@@ -19,15 +19,17 @@ public class HudBar extends JPanel {
 
     private volatile ClientGameState.PlayerSnapshot me;
     private volatile boolean host;
+    private volatile long mapSeed;
 
     public HudBar(int width) {
         setPreferredSize(new Dimension(width, HEIGHT));
         setBackground(BG);
     }
 
-    public void update(ClientGameState.PlayerSnapshot me, boolean host, boolean lobby) {
+    public void update(ClientGameState.PlayerSnapshot me, boolean host, boolean lobby, long mapSeed) {
         this.me = me;
         this.host = host;
+        this.mapSeed = mapSeed;
         repaint();
     }
 
@@ -58,6 +60,15 @@ public class HudBar extends JPanel {
         g2.setColor(TEXT);
         String name = (host ? "★ " : "") + p.name();
         g2.drawString(name, x, baseline);
+        x += fm.stringWidth(name) + 14;
+
+        // map seed, dim, so a good map can be replayed (console: seed <n>)
+        if (mapSeed > 0) {
+            g2.setFont(new Font("SansSerif", Font.PLAIN, 11));
+            g2.setColor(MUTED);
+            g2.drawString("Map " + mapSeed, x, baseline);
+            g2.setFont(new Font("SansSerif", Font.BOLD, 13));
+        }
 
         // right: three compact stats
         int available = Math.max(0, p.maxBombs() - p.activeBombs());

@@ -3,6 +3,7 @@ package com.example.server;
 import com.example.server.model.ServerBomb;
 import com.example.server.model.blocks.ServerBlock;
 import com.example.server.model.ServerExplosion;
+import com.example.server.model.MapSeed;
 import com.example.server.model.ServerMapFactory;
 import com.example.server.model.ServerMapTiles;
 import com.example.server.model.GameIterator;
@@ -81,11 +82,13 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
     private volatile GamePhase phase = GamePhase.LOBBY;
     /** Memento caretaker: the round-start snapshot and the host's checkpoints. */
     private final CheckpointHistory checkpoints = new CheckpointHistory();
+    /** What the current map was generated from: walls, NPC spawns and hidden powerups. */
+    private MapSeed mapSeed = MapSeed.random();
     private final Gson gson = new Gson();
     private final Random random = new Random();
 
     public GameServer() {
-        this.map = ServerMapFactory.createDefaultMap();
+        this.map = ServerMapFactory.createMap(mapSeed);
         spawnNpcs();
         this.gameMediator = new GameRoundMediator(players, npcs, bombs, explosions, map, this::maybeSpawnPowerup);
         for (ServerNpc npc : npcs) npc.setMediator(gameMediator);
@@ -190,13 +193,15 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
      */
 
     private void maybeSpawnPowerup(int tileX, int tileY) {
-        if (powerUpHandler.getPowerUpCount() >= GameConstants.MAX_POWERUPS)
+        // Decided by the map's seed and this tile only, so a wall hides the same
+        // powerup every time the map is played, whatever order walls go in.
+        // There is deliberately no "at most N on the map" check: that made drops
+        // depend on how quickly players had collected the earlier ones.
+        int kind = mapSeed.powerUpKindAt(tileX, tileY);
+        if (kind < 0)
             return;
 
-        if (random.nextDouble() >= GameConstants.POWERUP_DROP_CHANCE)
-            return;
-
-        IPowerUp powerUp = createPowerUp(random.nextInt(4), tileX, tileY);
+        IPowerUp powerUp = createPowerUp(kind, tileX, tileY);
         powerUpHandler.addPowerUp(powerUp);
 
         log.info("Dropped PowerUp " + powerUp.getKindId()
@@ -253,8 +258,9 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
      */
     private void spawnNpcs() {
         npcs.clear();
+        Random spawnRandom = mapSeed.npcSpawnRandom();   // same map, same spawn points
         for (int i = 0; i < GameConstants.NPC_COUNT; i++) {
-            int[] spot = findFreeTile();
+            int[] spot = findFreeTile(spawnRandom);
             if (spot == null) break;
 
             NpcBehaviour behaviour = NpcBehaviour.forIndex(i);
@@ -295,10 +301,10 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         return nearest;
     }
 
-    private int[] findFreeTile() {
+    private int[] findFreeTile(Random spawnRandom) {
         for (int attempt = 0; attempt < GameConstants.NPC_SPAWN_ATTEMPTS; attempt++) {
-            int x = 1 + random.nextInt(GameConstants.MAP_WIDTH - 2);
-            int y = 1 + random.nextInt(GameConstants.MAP_HEIGHT - 2);
+            int x = 1 + spawnRandom.nextInt(GameConstants.MAP_WIDTH - 2);
+            int y = 1 + spawnRandom.nextInt(GameConstants.MAP_HEIGHT - 2);
             if (!map[y][x].isPassable()) continue;
             if (tooCloseToPlayerSpawn(x, y)) continue;
             return new int[]{x, y};
@@ -377,6 +383,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
             if (p != null) pd.activeBombs = countBombsOf(p);
         }
         data.phase = phase.name();
+        data.mapSeed = mapSeed.value();
 
         // Convert explosions
         for (ServerExplosion ex : explosions) {
@@ -520,8 +527,15 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         return count;
     }
 
+    /** Rebuilds the round on a brand new map (fresh random seed). */
     public synchronized void resetGame() {
-        map = ServerMapFactory.createDefaultMap();
+        resetGame(MapSeed.random());
+    }
+
+    /** Rebuilds the round on the map for {@code seed}. */
+    private synchronized void resetGame(MapSeed seed) {
+        mapSeed = seed;
+        map = ServerMapFactory.createMap(seed);
         bombs.clear();
         explosions.clear();
         powerUpHandler.clear();
@@ -536,7 +550,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         if (phase == GamePhase.PLAYING) {
             checkpoints.setRoundStart(createMemento("Round start"));
         }
-        log.info("Game reset!");
+        log.info("Game reset! Map seed " + mapSeed);
     }
 
     /**
@@ -573,7 +587,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
     /** Starts a fresh round from the lobby. Does nothing if a round is already running. */
     public synchronized void startGame() {
         if (phase == GamePhase.PLAYING) return;
-        resetGame();
+        resetGame(mapSeed);   // the map shown in the lobby, rebuilt fresh
         phase = GamePhase.PLAYING;
         checkpoints.setRoundStart(createMemento("Round start"));
         log.info("Game started with " + players.size() + " player(s)!");
@@ -608,8 +622,24 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
     public synchronized void newMap() {
         if (phase != GamePhase.PLAYING) return;
         resetGame();   // PLAYING, so this also records the new round-start snapshot
-        broadcastNotice("New map");
-        log.info("New map started");
+        broadcastNotice("New map (seed " + mapSeed + ")");
+        log.info("New map started, seed " + mapSeed);
+    }
+
+    /**
+     * Switches to the map for a given seed, e.g. to replay a map someone liked.
+     * In the lobby it becomes the map Start will play; during a round it
+     * restarts the round on that map.
+     */
+    public synchronized void useSeed(long seed) {
+        resetGame(new MapSeed(seed));
+        broadcastNotice("Map seed " + mapSeed);
+        log.info("Switched to map seed " + mapSeed);
+    }
+
+    @Override
+    public long getMapSeed() {
+        return mapSeed.value();
     }
 
     /**
@@ -685,7 +715,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         for (IPowerUp p : powerUpHandler.getPowerUps()) {
             powerUpStates.add(new Snapshot.PowerUpState(p.getKindId(), p.tileX(), p.tileY()));
         }
-        return new Snapshot(label, System.currentTimeMillis(), phase, mapCopy,
+        return new Snapshot(label, System.currentTimeMillis(), phase, mapSeed, mapCopy,
                 playerStates, npcStates, bombStates, powerUpStates);
     }
 
@@ -702,6 +732,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         ServerBlock[][] restoredMap = new ServerBlock[s.map.length][];
         for (int y = 0; y < s.map.length; y++) restoredMap[y] = s.map[y].clone();
         map = restoredMap;
+        mapSeed = s.seed;   // so walls destroyed after the restore hide the same powerups as before
 
         explosions.clear();
 
@@ -772,18 +803,20 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         private final String label;
         private final long createdAt;
         private final GamePhase phase;
+        private final MapSeed seed;
         private final ServerBlock[][] map;
         private final List<PlayerState> players;
         private final List<NpcState> npcs;
         private final List<BombState> bombs;
         private final List<PowerUpState> powerUps;
 
-        private Snapshot(String label, long createdAt, GamePhase phase, ServerBlock[][] map,
+        private Snapshot(String label, long createdAt, GamePhase phase, MapSeed seed, ServerBlock[][] map,
                          List<PlayerState> players, List<NpcState> npcs,
                          List<BombState> bombs, List<PowerUpState> powerUps) {
             this.label = label;
             this.createdAt = createdAt;
             this.phase = phase;
+            this.seed = seed;
             this.map = map;
             this.players = List.copyOf(players);
             this.npcs = List.copyOf(npcs);
