@@ -2,6 +2,8 @@ package com.example.client;
 
 import com.example.client.command.BackToLobbyCommand;
 import com.example.client.command.CommandDispatcher;
+import com.example.client.command.LoadCheckpointCommand;
+import com.example.client.command.SaveCheckpointCommand;
 import com.example.client.command.OpenPauseMenuCommand;
 import com.example.client.command.ResetGameCommand;
 import com.example.client.command.StartGameCommand;
@@ -90,6 +92,9 @@ public class GameController {
 
         networkClient.setOnGameStateUpdate(this::onGameStateUpdate);
 
+        // Server notices, e.g. "Checkpoint 2 saved" / "Round restarted"
+        networkClient.setOnNotice(text -> SwingUtilities.invokeLater(() -> mapPanel.showNotice(text)));
+
         // Host updates and refused actions from the server's protection proxy
         mapPanel.setHostInfo(networkClient.getHostPlayerId(), networkClient.getPlayerId());
         networkClient.setOnAccessControl(msg -> SwingUtilities.invokeLater(() -> {
@@ -106,6 +111,8 @@ public class GameController {
                 new StartGameCommand(networkClient),
                 new ResetGameCommand(networkClient),
                 new BackToLobbyCommand(networkClient),
+                new SaveCheckpointCommand(networkClient),
+                new LoadCheckpointCommand(networkClient),
                 this::leave);
         mapPanel.setMenu(menu);
         commandDispatcher.register(KeyEvent.VK_ESCAPE, new OpenPauseMenuCommand(menu));

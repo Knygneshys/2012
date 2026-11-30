@@ -1,0 +1,68 @@
+// Memento pattern class diagram (same content as memento-pattern.puml).
+// Render: dot -Tpng memento-pattern.dot -o memento-pattern.png
+digraph MementoPattern {
+  graph [rankdir=TB, splines=ortho, nodesep=0.8, ranksep=0.9, fontname="Helvetica", fontsize=16,
+         label="Memento pattern (GoF) — round snapshots and checkpoints", labelloc=t, pad=0.4, bgcolor="white"];
+  node  [shape=plain, fontname="Helvetica", fontsize=11];
+  edge  [fontname="Helvetica", fontsize=10];
+
+  Originator [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#e6f6e6">
+      <tr><td><i>«Originator»</i></td></tr>
+      <tr><td><b>GameServer</b></td></tr>
+      <tr><td sides="t" align="left" balign="left">- map : ServerBlock[][]<br/>- players : Map&lt;Integer, ServerPlayer&gt;<br/>- npcs : List&lt;ServerNpc&gt;<br/>- bombs : List&lt;ServerBomb&gt;<br/>- phase : GamePhase<br/>- checkpoints : CheckpointHistory</td></tr>
+      <tr><td sides="t" align="left" balign="left">+ createMemento(label : String) : GameMemento<br/>+ restore(memento : GameMemento) : void<br/>+ restartRound() : void<br/>+ saveCheckpoint(label : String) : String<br/>+ loadCheckpoint(selector : String) : boolean<br/>+ listCheckpoints() : List&lt;String&gt;</td></tr>
+    </table>>];
+
+  Narrow [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#fff7d6">
+      <tr><td><i>«interface»  «Memento — narrow»</i></td></tr>
+      <tr><td><b>GameMemento</b></td></tr>
+      <tr><td sides="t" align="left" balign="left">+ label() : String<br/>+ createdAt() : long</td></tr>
+    </table>>];
+
+  Wide [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#fde8e8">
+      <tr><td><i>«Memento — wide»  private static final</i></td></tr>
+      <tr><td><b>GameServer.Snapshot</b></td></tr>
+      <tr><td sides="t" align="left" balign="left">- label : String<br/>- createdAt : long<br/>- phase : GamePhase<br/>- map : ServerBlock[][]<br/>- players : List&lt;PlayerState&gt;<br/>- npcs : List&lt;NpcState&gt;<br/>- bombs : List&lt;BombState&gt;<br/>- powerUps : List&lt;PowerUpState&gt;</td></tr>
+      <tr><td sides="t" align="left" balign="left">+ label() : String<br/>+ createdAt() : long</td></tr>
+      <tr><td sides="t" align="left" balign="left"><font point-size="10"><i>Nested in GameServer and private: only the<br/>originator can create it or read its fields.<br/>Fields are final and hold copies, so it never changes.</i></font></td></tr>
+    </table>>];
+
+  Caretaker [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#e3f0ff">
+      <tr><td><i>«Caretaker»</i></td></tr>
+      <tr><td><b>CheckpointHistory</b></td></tr>
+      <tr><td sides="t" align="left" balign="left">+ <u>MAX_CHECKPOINTS</u> : int = 5<br/>- roundStart : GameMemento<br/>- checkpoints : Deque&lt;GameMemento&gt;<br/>- nextNumber : int</td></tr>
+      <tr><td sides="t" align="left" balign="left">+ setRoundStart(memento : GameMemento) : void<br/>+ roundStart() : Optional&lt;GameMemento&gt;<br/>+ push(memento : GameMemento) : void<br/>+ latest() : Optional&lt;GameMemento&gt;<br/>+ find(selector : String) : Optional&lt;GameMemento&gt;<br/>+ checkpoints() : List&lt;GameMemento&gt;<br/>+ takeNextCheckpointLabel() : String<br/>+ clear() : void</td></tr>
+    </table>>];
+
+  Console [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#f5f5f5">
+      <tr><td><i>Interpreter expressions</i></td></tr>
+      <tr><td><b>SaveExpression · LoadExpression · SavesExpression</b></td></tr>
+    </table>>];
+
+  Proxy [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" bgcolor="#f5f5f5">
+      <tr><td><b>GameServerProxy</b></td></tr>
+      <tr><td sides="t">SAVE / LOAD / RESET are host-only</td></tr>
+    </table>>];
+
+  FlowNote [shape=note, style=filled, fillcolor="#fffbe6", fontsize=10, label="restartRound(): restore(roundStart) → same map\lSAVE (F5): checkpoints.push(createMemento(...))\lLOAD (F9): restore(checkpoints.latest())\lBack to lobby / reset: new map, history cleared\l"];
+  CareNote [shape=note, style=filled, fillcolor="#fffbe6", fontsize=10, label="Sees only GameMemento (label + time):\lstores and returns snapshots without\lbeing able to read or change them.\l"];
+
+  { rank=same; Console; Originator; Proxy; }
+  { rank=same; Narrow; Caretaker; }
+  { rank=same; Wide; CareNote; FlowNote; }
+
+  Console    -> Originator [style=dashed, arrowhead=vee, xlabel="save / load / saves"];
+  Proxy      -> Originator [style=dashed, arrowhead=vee, xlabel="SAVE / LOAD / RESET"];
+  Originator -> Caretaker  [arrowhead=vee, arrowtail=diamond, dir=both, headlabel="1", labeldistance=2, xlabel="checkpoints"];
+  Caretaker  -> Narrow     [arrowhead=vee, arrowtail=odiamond, dir=both, headlabel="0..6", labeldistance=2.5, xlabel="stores"];
+  Narrow     -> Wide       [dir=back, style=dashed, arrowtail=onormal, xlabel="«implements»"];
+  Originator -> Wide       [style=dashed, arrowhead=vee, xlabel="«create» / reads"];
+  Originator -> FlowNote   [style=dotted, arrowhead=none];
+  Caretaker  -> CareNote   [style=dotted, arrowhead=none];
+}

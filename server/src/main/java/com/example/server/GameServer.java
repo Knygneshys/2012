@@ -35,6 +35,9 @@ import com.example.server.model.Portal;
 import com.example.server.model.PortalAdapter;
 import com.example.server.mediator.GameRoundMediator;
 import com.example.server.mediator.GameEventMediator;
+import com.example.server.memento.CheckpointHistory;
+import com.example.server.memento.GameMemento;
+import com.example.server.network.NoticeMessage;
 
 import java.io.IOException;
 import java.util.*;
@@ -46,6 +49,10 @@ import java.util.concurrent.*;
  * <p>
  * Proxy pattern — Real Subject: player requests reach this class only through
  * {@link com.example.server.proxy.GameServerProxy}, which enforces who may do what.
+ * <p>
+ * Memento pattern — Originator: {@link #createMemento(String)} captures the
+ * round's state in an opaque {@link GameMemento} and {@link #restore(GameMemento)}
+ * puts it back. {@link CheckpointHistory} (the caretaker) keeps them.
  */
 @Component
 public class GameServer implements CommandLineRunner, GameService {
@@ -72,6 +79,8 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
     private volatile boolean running = true;
     /** Starts in the lobby; the host's START moves it to PLAYING (see GameServerProxy). */
     private volatile GamePhase phase = GamePhase.LOBBY;
+    /** Memento caretaker: the round-start snapshot and the host's checkpoints. */
+    private final CheckpointHistory checkpoints = new CheckpointHistory();
     private final Gson gson = new Gson();
     private final Random random = new Random();
 
@@ -114,7 +123,11 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
                 if (deltaMs >= GameConstants.TICK_MS) {
                     // The lobby is frozen: players see the map but nothing moves or burns.
                     if (phase == GamePhase.PLAYING) {
-                        updateGameState((int) deltaMs);
+                        // Same lock as createMemento / restore / resetGame, so a
+                        // snapshot is never taken or applied halfway through a tick.
+                        synchronized (this) {
+                            updateGameState((int) deltaMs);
+                        }
                     }
                     broadcastGameState();
                     lastUpdateTime = now;
@@ -183,22 +196,30 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         if (random.nextDouble() >= GameConstants.POWERUP_DROP_CHANCE)
             return;
 
-        IPowerUp powerUp = switch (random.nextInt(4)) {
-            case 0 -> new ExtraBombPowerUp(tileX, tileY);
-            case 1 -> new BiggerBombPowerUp(tileX, tileY);
-            case 2 -> new FasterPowerUp(tileX, tileY);
-            case 3 -> new PortalAdapter(new Portal(map, players.values(), npcs, bombs, explosions, random), tileX, tileY);
-            default -> throw new IllegalStateException("Unknown PowerUp");
-        };
-
-        // Compose decorators at runtime so cross-cutting behavior stays outside concrete powerups.
-        IPowerUp decoratedPowerUp = new SafeApplyPowerUpDecorator(
-                new LoggingPowerUpDecorator(powerUp)
-        );
-        powerUpHandler.addPowerUp(decoratedPowerUp);
+        IPowerUp powerUp = createPowerUp(random.nextInt(4), tileX, tileY);
+        powerUpHandler.addPowerUp(powerUp);
 
         log.info("Dropped PowerUp " + powerUp.getKindId()
                 + " at " + tileX + "," + tileY);
+    }
+
+    /**
+     * Builds a decorated powerup of the given kind id (the same id sent to
+     * clients). Shared by random drops and by {@link #restore(GameMemento)}.
+     */
+    private IPowerUp createPowerUp(int kindId, int tileX, int tileY) {
+        IPowerUp powerUp = switch (kindId) {
+            case 0 -> new ExtraBombPowerUp(tileX, tileY);
+            case 1 -> new BiggerBombPowerUp(tileX, tileY);
+            case 2 -> new FasterPowerUp(tileX, tileY);
+            case PortalAdapter.PORTAL_KIND_ID -> new PortalAdapter(new Portal(map, players.values(), npcs, bombs, explosions, random), tileX, tileY);
+            default -> throw new IllegalStateException("Unknown PowerUp " + kindId);
+        };
+
+        // Compose decorators at runtime so cross-cutting behavior stays outside concrete powerups.
+        return new SafeApplyPowerUpDecorator(
+                new LoggingPowerUpDecorator(powerUp)
+        );
     }
 
 
@@ -431,8 +452,14 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
             case "LEFT" -> player.moveAssisted(-player.moveSpeed, 0, map);
             case "RIGHT" -> player.moveAssisted(player.moveSpeed, 0, map);
             case "BOMB" -> placeBomb(player);
-            case "RESET" -> resetGame();
+            case "RESET" -> restartRound();
             case "LOBBY" -> returnToLobby();
+            case "SAVE" -> saveCheckpoint(null);
+            case "LOAD" -> {
+                if (!loadCheckpoint(null)) {
+                    sendMessage(session, gson.toJson(new NoticeMessage("No checkpoint saved yet (F5 saves one)")));
+                }
+            }
         }
     }
 
@@ -455,7 +482,8 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
                 synchronized (session) {
                     session.sendMessage(new TextMessage(json));
                 }
-            } catch (IOException e) {
+            } catch (IOException | IllegalStateException e) {
+                // IllegalStateException: closed between isOpen() and the send
                 log.error("Error sending message", e);
             }
         }
@@ -497,14 +525,31 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         explosions.clear();
         powerUpHandler.clear();
         spawnNpcs();
-        // Re-create mediator so it holds the new map reference after reset
-        this.gameMediator = new GameRoundMediator(players, npcs, bombs, explosions, map, this::maybeSpawnPowerup);
-        for (ServerNpc npc : npcs) npc.setMediator(gameMediator);
         for (ServerPlayer p : players.values()) {
             p.reset();
-            p.setMediator(gameMediator);
+        }
+        rewireMediator();
+
+        // A brand new map: snapshots of the old one no longer apply.
+        checkpoints.clear();
+        if (phase == GamePhase.PLAYING) {
+            checkpoints.setRoundStart(createMemento("Round start"));
         }
         log.info("Game reset!");
+    }
+
+    /**
+     * Re-creates the mediator so it holds the current map and lists, and hands
+     * it to every colleague. Needed whenever the map array is replaced.
+     */
+    private void rewireMediator() {
+        this.gameMediator = new GameRoundMediator(players, npcs, bombs, explosions, map, this::maybeSpawnPowerup);
+        for (ServerNpc npc : npcs) npc.setMediator(gameMediator);
+        for (ServerPlayer p : players.values()) p.setMediator(gameMediator);
+        synchronized (bombs) {
+            for (ServerBomb b : bombs) b.setMediator(gameMediator);
+        }
+        powerUpHandler.setMediator(gameMediator);
     }
 
     /** The player id a session was given on join, or null if it has none. Used by GameServerProxy. */
@@ -529,13 +574,247 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         if (phase == GamePhase.PLAYING) return;
         resetGame();
         phase = GamePhase.PLAYING;
+        checkpoints.setRoundStart(createMemento("Round start"));
         log.info("Game started with " + players.size() + " player(s)!");
+    }
+
+    // -------------------------------------------------------------------------
+    // Memento pattern — Originator
+    // -------------------------------------------------------------------------
+
+    /**
+     * Restarts the round on the <b>same map</b> by restoring the snapshot taken
+     * when it started. Falls back to a fresh map if there is none.
+     */
+    public synchronized void restartRound() {
+        Optional<GameMemento> start = checkpoints.roundStart();
+        if (start.isEmpty()) {
+            resetGame();
+            return;
+        }
+        restore(start.get());
+        broadcastNotice("Round restarted");
+        log.info("Round restarted from its starting snapshot");
+    }
+
+    /**
+     * Saves the current moment as a checkpoint.
+     *
+     * @param label name for it, or null for the next "Checkpoint N"
+     * @return the label it was saved under
+     */
+    public synchronized String saveCheckpoint(String label) {
+        String name = (label == null || label.isBlank()) ? checkpoints.takeNextCheckpointLabel() : label.trim();
+        checkpoints.push(createMemento(name));
+        broadcastNotice(name + " saved");
+        log.info("[Memento] Saved \"" + name + "\"");
+        return name;
+    }
+
+    /**
+     * Loads a checkpoint.
+     *
+     * @param selector its number or label, or null for the latest one
+     * @return false when there is no such checkpoint
+     */
+    public synchronized boolean loadCheckpoint(String selector) {
+        Optional<GameMemento> wanted = selector == null ? checkpoints.latest() : checkpoints.find(selector);
+        if (wanted.isEmpty()) return false;
+        restore(wanted.get());
+        broadcastNotice("Loaded " + wanted.get().label());
+        log.info("[Memento] Loaded \"" + wanted.get().label() + "\"");
+        return true;
+    }
+
+    /** The saved checkpoints, newest first, as "label (age)" lines. */
+    public List<String> listCheckpoints() {
+        long now = System.currentTimeMillis();
+        List<String> lines = new ArrayList<>();
+        for (GameMemento m : checkpoints.checkpoints()) {
+            lines.add(m.label() + "  (" + (now - m.createdAt()) / 1000 + " s ago)");
+        }
+        return lines;
+    }
+
+    /**
+     * Captures the round's state. The returned object is opaque to everyone
+     * but this class: callers only see the narrow {@link GameMemento}.
+     */
+    public synchronized GameMemento createMemento(String label) {
+        // Blocks are immutable (destroying one swaps in a new object), so copying
+        // the grid rows is a full copy of the map.
+        ServerBlock[][] mapCopy = new ServerBlock[map.length][];
+        for (int y = 0; y < map.length; y++) mapCopy[y] = map[y].clone();
+
+        List<Snapshot.PlayerState> playerStates = new ArrayList<>();
+        synchronized (players) {
+            for (ServerPlayer p : players.values()) {
+                playerStates.add(new Snapshot.PlayerState(p.id, p.x, p.y, p.alive, p.moveSpeed, p.maxBombs, p.bombRadius));
+            }
+        }
+        List<Snapshot.NpcState> npcStates = new ArrayList<>();
+        synchronized (npcs) {
+            for (ServerNpc n : npcs) {
+                npcStates.add(new Snapshot.NpcState(n.id, n.x, n.y, n.alive, n.moveSpeed, n.colorHex, n.behaviour()));
+            }
+        }
+        List<Snapshot.BombState> bombStates = new ArrayList<>();
+        synchronized (bombs) {
+            for (ServerBomb b : bombs) {
+                bombStates.add(new Snapshot.BombState(b.tileX, b.tileY, b.remainingMs, b.radius, b.ownerId));
+            }
+        }
+        // Powerups are recorded as (kind, tile) and rebuilt on restore: the
+        // Portal one holds references to the live lists, so it cannot be copied.
+        List<Snapshot.PowerUpState> powerUpStates = new ArrayList<>();
+        for (IPowerUp p : powerUpHandler.getPowerUps()) {
+            powerUpStates.add(new Snapshot.PowerUpState(p.getKindId(), p.tileX(), p.tileY()));
+        }
+        return new Snapshot(label, System.currentTimeMillis(), phase, mapCopy,
+                playerStates, npcStates, bombStates, powerUpStates);
+    }
+
+    /**
+     * Puts the game back to a snapshot made by {@link #createMemento(String)}.
+     * Players who joined after it was taken go back to their spawn point.
+     */
+    public synchronized void restore(GameMemento memento) {
+        if (!(memento instanceof Snapshot s)) {
+            throw new IllegalArgumentException("Not a memento of this game: " + memento);
+        }
+
+        // Copy again, so the same snapshot can be restored more than once.
+        ServerBlock[][] restoredMap = new ServerBlock[s.map.length][];
+        for (int y = 0; y < s.map.length; y++) restoredMap[y] = s.map[y].clone();
+        map = restoredMap;
+
+        explosions.clear();
+
+        synchronized (players) {
+            for (ServerPlayer p : players.values()) {
+                Snapshot.PlayerState saved = s.playerState(p.id);
+                if (saved == null) {
+                    p.reset();
+                    continue;
+                }
+                p.x = saved.x();
+                p.y = saved.y();
+                p.alive = saved.alive();
+                p.moveSpeed = saved.moveSpeed();
+                p.maxBombs = saved.maxBombs();
+                p.bombRadius = saved.bombRadius();
+            }
+        }
+
+        synchronized (npcs) {
+            npcs.clear();
+            for (Snapshot.NpcState n : s.npcs) {
+                ServerNpc npc = new NpcBuilder()
+                        .id(n.id())
+                        .position(n.x(), n.y())
+                        .color(n.colorHex())
+                        .moveSpeed(n.moveSpeed())
+                        .behaviour(n.behaviour())
+                        .random(random)
+                        .build();
+                npc.alive = n.alive();
+                npcs.add(npc);
+            }
+        }
+
+        synchronized (bombs) {
+            bombs.clear();
+            for (Snapshot.BombState b : s.bombs) {
+                bombs.add(new ServerBomb(b.tileX(), b.tileY(), b.remainingMs(), b.radius(), b.ownerId()));
+            }
+        }
+
+        // map is already the restored one, so Portal powerups get the right map
+        powerUpHandler.clear();
+        for (Snapshot.PowerUpState p : s.powerUps) {
+            powerUpHandler.addPowerUp(createPowerUp(p.kindId(), p.tileX(), p.tileY()));
+        }
+
+        phase = s.phase;
+        rewireMediator();
+    }
+
+    /**
+     * Memento pattern — Memento, <b>wide interface</b>.
+     * <p>
+     * Private to the originator: only {@code GameServer} can create one or read
+     * its fields. Everyone else, including {@link CheckpointHistory}, holds it
+     * as a {@link GameMemento} and sees only its label and time. All fields are
+     * final and hold copies or immutable values, so a stored snapshot can never
+     * change after it is taken.
+     */
+    private static final class Snapshot implements GameMemento {
+        record PlayerState(int id, int x, int y, boolean alive, int moveSpeed, int maxBombs, int bombRadius) {}
+        record NpcState(int id, int x, int y, boolean alive, int moveSpeed, String colorHex, NpcBehaviour behaviour) {}
+        record BombState(int tileX, int tileY, int remainingMs, int radius, int ownerId) {}
+        record PowerUpState(int kindId, int tileX, int tileY) {}
+
+        private final String label;
+        private final long createdAt;
+        private final GamePhase phase;
+        private final ServerBlock[][] map;
+        private final List<PlayerState> players;
+        private final List<NpcState> npcs;
+        private final List<BombState> bombs;
+        private final List<PowerUpState> powerUps;
+
+        private Snapshot(String label, long createdAt, GamePhase phase, ServerBlock[][] map,
+                         List<PlayerState> players, List<NpcState> npcs,
+                         List<BombState> bombs, List<PowerUpState> powerUps) {
+            this.label = label;
+            this.createdAt = createdAt;
+            this.phase = phase;
+            this.map = map;
+            this.players = List.copyOf(players);
+            this.npcs = List.copyOf(npcs);
+            this.bombs = List.copyOf(bombs);
+            this.powerUps = List.copyOf(powerUps);
+        }
+
+        private PlayerState playerState(int playerId) {
+            for (PlayerState p : players) {
+                if (p.id() == playerId) return p;
+            }
+            return null;
+        }
+
+        @Override
+        public String label() {
+            return label;
+        }
+
+        @Override
+        public long createdAt() {
+            return createdAt;
+        }
+
+        @Override
+        public String toString() {
+            return "GameMemento[" + label + "]";
+        }
+    }
+
+    /** Sends a short on-screen message to every connected player. */
+    private void broadcastNotice(String message) {
+        String json = gson.toJson(new NoticeMessage(message));
+        List<WebSocketSession> sessions;
+        synchronized (clientSessions) {
+            sessions = new ArrayList<>(clientSessions.values());
+        }
+        for (WebSocketSession session : sessions) {
+            sendMessage(session, json);
+        }
     }
 
     /** Ends the round and sends everyone back to the lobby with a fresh map. */
     public synchronized void returnToLobby() {
+        phase = GamePhase.LOBBY;   // first, so resetGame() takes no round-start snapshot
         resetGame();
-        phase = GamePhase.LOBBY;
         log.info("Back to the lobby");
     }
 

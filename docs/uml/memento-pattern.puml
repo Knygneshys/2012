@@ -1,0 +1,97 @@
+@startuml memento-pattern
+title Memento pattern (GoF) - round snapshots and checkpoints
+
+skinparam classAttributeIconSize 0
+
+package com.example.server {
+  class GameServer <<Originator>> {
+    - map : ServerBlock[][]
+    - players : Map<Integer, ServerPlayer>
+    - npcs : List<ServerNpc>
+    - bombs : List<ServerBomb>
+    - phase : GamePhase
+    - checkpoints : CheckpointHistory
+    + createMemento(label : String) : GameMemento
+    + restore(memento : GameMemento) : void
+    + restartRound() : void
+    + saveCheckpoint(label : String) : String
+    + loadCheckpoint(selector : String) : boolean
+    + listCheckpoints() : List<String>
+  }
+
+  class "GameServer.Snapshot" as Snapshot <<Memento (wide)>> {
+    - label : String
+    - createdAt : long
+    - phase : GamePhase
+    - map : ServerBlock[][]
+    - players : List<PlayerState>
+    - npcs : List<NpcState>
+    - bombs : List<BombState>
+    - powerUps : List<PowerUpState>
+    + label() : String
+    + createdAt() : long
+  }
+  note bottom of Snapshot
+    private static final nested class:
+    only GameServer can create it or read
+    its fields. All fields final; copies or
+    immutable values, so a saved snapshot
+    never changes.
+  end note
+}
+
+package com.example.server.memento {
+  interface GameMemento <<Memento (narrow)>> {
+    + label() : String
+    + createdAt() : long
+  }
+
+  class CheckpointHistory <<Caretaker>> {
+    + {static} MAX_CHECKPOINTS : int = 5
+    - roundStart : GameMemento
+    - checkpoints : Deque<GameMemento>
+    - nextNumber : int
+    + setRoundStart(memento : GameMemento) : void
+    + roundStart() : Optional<GameMemento>
+    + push(memento : GameMemento) : void
+    + latest() : Optional<GameMemento>
+    + find(selector : String) : Optional<GameMemento>
+    + checkpoints() : List<GameMemento>
+    + takeNextCheckpointLabel() : String
+    + clear() : void
+  }
+}
+
+package com.example.server.interpreter {
+  class SaveExpression
+  class LoadExpression
+  class SavesExpression
+}
+
+package com.example.server.proxy {
+  class GameServerProxy
+}
+
+GameMemento <|.. Snapshot
+GameServer +-- Snapshot : nested
+GameServer ..> Snapshot : <<create>> / reads
+GameServer *--> "1" CheckpointHistory : checkpoints
+CheckpointHistory o--> "0..6" GameMemento : stores (round start + 5)
+SaveExpression ..> GameServer : saveCheckpoint()
+LoadExpression ..> GameServer : loadCheckpoint()
+SavesExpression ..> GameServer : listCheckpoints()
+GameServerProxy ..> GameServer : SAVE / LOAD / RESET\n(host only)
+
+note right of CheckpointHistory
+  Sees only GameMemento (label + time):
+  stores and returns snapshots without
+  being able to read or change them.
+end note
+
+note left of GameServer
+  restartRound(): restore(roundStart)  -> same map
+  SAVE (F5):  checkpoints.push(createMemento(...))
+  LOAD (F9):  restore(checkpoints.latest())
+  Back to lobby / reset: new map, history cleared
+end note
+@enduml

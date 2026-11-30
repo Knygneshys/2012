@@ -464,7 +464,11 @@ public class MapPanel extends JPanel {
         charactersCollection.add(playersCollection);
 
         RenderCollection overlayCollection = new RenderCollection();
-        if (lobby) {
+        InGameMenu currentMenu = menu;
+        boolean menuOpen = currentMenu != null && currentMenu.isOpen();
+        if (menuOpen) {
+            // the menu dims the map itself; full-screen text behind it would show through
+        } else if (lobby) {
             overlayCollection.add(new LobbyOverlayRenderer(getWidth(), getHeight(), lobbyPlayers, isLocalHost()));
         } else if (!player.alive) {
             // if dead, draw retry overlay
@@ -475,8 +479,7 @@ public class MapPanel extends JPanel {
         if (currentNotice != null && System.currentTimeMillis() < noticeUntil) {
             overlayCollection.add(new NoticeRenderer(currentNotice, getWidth()));
         }
-        InGameMenu currentMenu = menu;
-        if (currentMenu != null && currentMenu.isOpen()) {
+        if (menuOpen) {
             int w = getWidth(), h = getHeight();
             overlayCollection.add(menuGraphics -> currentMenu.paint(menuGraphics, w, h));
         }
