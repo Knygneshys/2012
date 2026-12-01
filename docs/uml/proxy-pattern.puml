@@ -97,7 +97,7 @@ ConsoleInterpreter --> "1" GameServer : server
 
 note right of GameServerProxy
   handlePlayerInput(session, msg):
-    START / RESET / LOBBY and not host -> send denied, stop
+    START / RESET / NEWMAP / LOBBY / SAVE / LOAD and not host -> send denied, stop
     player dead -> drop
     move sooner than MIN_MOVE_INTERVAL_MS -> drop
     otherwise -> realServer.handlePlayerInput(session, msg)

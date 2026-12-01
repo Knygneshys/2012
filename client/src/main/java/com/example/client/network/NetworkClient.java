@@ -29,6 +29,7 @@ public class NetworkClient {
     private Consumer<GameStateMessage> onGameStateUpdate;
     private Consumer<ServerResponseMessage> onServerResponse;
     private Consumer<AccessControlMessage> onAccessControl;
+    private Consumer<String> onNotice;
     /** Kept here because the first host update can arrive before the game window exists. */
     private volatile int hostPlayerId = -1;
     private volatile boolean connected = false;
@@ -135,6 +136,11 @@ public class NetworkClient {
                 if (onGameStateUpdate != null) {
                     onGameStateUpdate.accept(msg);
                 }
+            } else if (json.contains("\"messageType\":\"NOTICE\"")) {
+                NoticeMessage msg = gson.fromJson(json, NoticeMessage.class);
+                if (onNotice != null && msg.message != null) {
+                    onNotice.accept(msg.message);
+                }
             } else if (json.contains("\"messageType\":\"ACCESS_CONTROL\"")) {
                 AccessControlMessage msg = gson.fromJson(json, AccessControlMessage.class);
                 hostPlayerId = msg.hostPlayerId;
@@ -168,6 +174,10 @@ public class NetworkClient {
 
     public void setOnAccessControl(Consumer<AccessControlMessage> callback) {
         this.onAccessControl = callback;
+    }
+
+    public void setOnNotice(Consumer<String> callback) {
+        this.onNotice = callback;
     }
 
     public int getHostPlayerId() {

@@ -19,8 +19,14 @@ public final class ServerMapFactory {
 
     private ServerMapFactory() {}
 
+    /** A map from a fresh random seed. */
     public static ServerBlock[][] createDefaultMap() {
-        TileType[][] layout = createLayout();
+        return createMap(MapSeed.random());
+    }
+
+    /** The map for a seed: the same seed always gives the same layout. */
+    public static ServerBlock[][] createMap(MapSeed seed) {
+        TileType[][] layout = createLayout(seed.layoutRandom());
         ServerBlock[][] map = new ServerBlock[layout.length][layout[0].length];
 
         for (int y = 0; y < layout.length; y++) {
@@ -36,7 +42,7 @@ public final class ServerMapFactory {
      * it becomes blocks. The wire format sends these ordinals, so the enum order
      * is part of the protocol.
      */
-    private static TileType[][] createLayout() {
+    private static TileType[][] createLayout(Random rnd) {
         TileType[][] map = new TileType[GameConstants.MAP_HEIGHT][GameConstants.MAP_WIDTH];
 
         for (int y = 0; y < GameConstants.MAP_HEIGHT; y++) {
@@ -55,8 +61,7 @@ public final class ServerMapFactory {
             }
         }
 
-        // Randomize soft blocks
-        Random rnd = new Random();
+        // Randomize soft blocks (from the map's seed)
         double softBlockProbability = 0.35;
         for (int y = 1; y < GameConstants.MAP_HEIGHT - 1; y++) {
             for (int x = 1; x < GameConstants.MAP_WIDTH - 1; x++) {

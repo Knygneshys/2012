@@ -40,7 +40,7 @@ public class HudStateObserver implements GameStateObserver {
             lobbyLabels.add(label);
         }
 
-        hud.update(me, localId != -1 && localId == hostId, state.lobby());
+        hud.update(me, localId != -1 && localId == hostId, state.lobby(), state.mapSeed());
         mapPanel.setLobby(state.lobby(), lobbyLabels);
     }
 }

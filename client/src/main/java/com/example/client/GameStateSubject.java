@@ -77,7 +77,8 @@ public class GameStateSubject {
                 translatePlayers(data.players),
                 translateNpcs(data.npcs),
                 translatePowerups(data.powerups),
-                "LOBBY".equals(data.phase));
+                "LOBBY".equals(data.phase),
+                data.mapSeed);
     }
 
     private TileType[][] translateMap(int[][] raw) {

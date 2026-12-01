@@ -32,6 +32,9 @@ public interface GameService {
 
     GamePhase getPhase();
 
+    /** Seed the current map was generated from. */
+    long getMapSeed();
+
     boolean isRunning();
 
     int getPort();

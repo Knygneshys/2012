@@ -22,6 +22,7 @@ import java.util.List;
  * @param npcs           the NPCs the server currently simulates
  * @param powerups       the powerups currently lying on the map
  * @param lobby          true while players wait in the lobby for the host to start
+ * @param mapSeed        the seed the server generated this map from
  */
 public record ClientGameState(
         TileType[][] map,
@@ -30,7 +31,8 @@ public record ClientGameState(
         List<PlayerSnapshot> players,
         List<NPC> npcs,
         List<Powerup> powerups,
-        boolean lobby) {
+        boolean lobby,
+        long mapSeed) {
 
     /**
      * One player as the client needs them. The colour arrives parsed, so no

@@ -67,7 +67,9 @@ Or launch each process manually:
 | **D / →** | Move Right |
 | **SPACE** | Place Bomb |
 | **ENTER** | Start game from lobby (host only) |
-| **R** | Restart round (host only) |
+| **R** | Restart level, same map (host only) |
+| **N** | New map (host only) |
+| **F5 / F9** | Save / load checkpoint (host only) |
 | **ESC** | Game menu |
 
 ## Game Rules

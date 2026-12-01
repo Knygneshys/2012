@@ -39,6 +39,7 @@ public class GameFacade {
         status.put("game", "Bomberman Server");
         status.put("running", gameServer.isRunning());
         status.put("phase", gameServer.getPhase().name());
+        status.put("mapSeed", gameServer.getMapSeed());
         status.put("port", gameServer.getPort());
         status.put("wsEndpoint", "/ws/game");
         status.put("connectedPlayers", gameServer.getConnectedPlayerCount());
