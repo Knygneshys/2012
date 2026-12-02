@@ -1,6 +1,7 @@
 package com.example.server;
 
 import com.example.server.model.ServerBomb;
+import com.example.server.model.BombIterator;
 import com.example.server.model.blocks.ServerBlock;
 import com.example.server.model.ServerExplosion;
 import com.example.server.model.MapSeed;
@@ -9,6 +10,7 @@ import com.example.server.model.ServerMapTiles;
 import com.example.server.model.GameIterator;
 import com.example.server.model.ServerNpc;
 import com.example.server.model.ServerPlayer;
+import com.example.server.model.PlayerIterator;
 import com.example.server.model.ai.NpcBehaviour;
 import com.example.server.model.builder.NpcBuilder;
 import com.example.server.model.builder.PlayerBuilder;
@@ -887,9 +889,11 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
 
     public List<String> getAllGameObjectStats() {
         com.example.server.model.visitor.GameObjectStatsVisitor statsVisitor = new com.example.server.model.visitor.GameObjectStatsVisitor();
-        for (ServerPlayer p : players.values()) p.accept(statsVisitor);
+        GameIterator<ServerPlayer> playerIterator = new PlayerIterator(players);
+        while (playerIterator.hasNext()) playerIterator.next().accept(statsVisitor);
         for (ServerNpc n : npcs) n.accept(statsVisitor);
-        for (ServerBomb b : bombs) b.accept(statsVisitor);
+        GameIterator<ServerBomb> bombIterator = new BombIterator(bombs);
+        while (bombIterator.hasNext()) bombIterator.next().accept(statsVisitor);
         return statsVisitor.getLines();
     }
 
