@@ -34,12 +34,12 @@ public record MapSeed(long value) {
     /**
      * The powerup kind id hidden under the breakable wall at (tileX, tileY), or
      * -1 for none. Kind ids are the ones sent to clients (0 bomb, 1 range,
-     * 2 speed, 3 portal).
+     * 2 speed, 3 portal, 4 shield).
      */
     public int powerUpKindAt(int tileX, int tileY) {
         SplittableRandom r = new SplittableRandom(mix(value, tileX * 0x9E3779B97F4A7C15L + tileY * 0xC2B2AE3D27D4EB4FL));
         if (r.nextDouble() >= GameConstants.POWERUP_DROP_CHANCE) return -1;
-        return r.nextInt(4);
+        return r.nextInt(5);
     }
 
     /** Murmur3-style finaliser: spreads nearby inputs (adjacent tiles, seeds) far apart. */

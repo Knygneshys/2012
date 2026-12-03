@@ -35,8 +35,11 @@ public class ExplosionDamageVisitor implements GameObjectVisitor {
         for (ServerExplosion ex : explosions) {
             for (int[] tile : ex.tiles) {
                 if (player.overlapsTile(tile[0], tile[1])) {
-                    player.killedBy("explosion");
-                    log.info("Player " + player.name + " eliminated by explosion!");
+                    player.takeDamage("explosion");
+                    if (!player.isAlive())
+                    {
+                        log.info("Player " + player.name + " eliminated by explosion!");
+                    }
                     return;
                 }
             }

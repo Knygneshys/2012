@@ -45,7 +45,7 @@ public class SerializationVisitor implements GameObjectVisitor {
     @Override
     public void visit(ServerPowerup powerup) {
         data.powerups.add(new GameStateData.PowerupData(
-                powerup.kind.ordinal(), powerup.tileX, powerup.tileY));
+                powerup.getKindId(), powerup.tileX, powerup.tileY));
     }
 
     @Override

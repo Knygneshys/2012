@@ -15,7 +15,8 @@ public class Powerup extends GameObject {
         EXTRA_BOMB("Bomb", new Color(50, 50, 50)),
         BIGGER_BOMB("Range", new Color(190, 70, 70)),
         FASTER("Speed", new Color(70, 190, 90)),
-        PORTAL("Portal", new Color(145, 75, 220));
+        PORTAL("Portal", new Color(145, 75, 220)),
+        SHIELD("Shield", new Color(50, 150, 220));
 
         public static final int EXTRA_BOMB_STEP = 1;
         public static final int BIGGER_BOMB_STEP = 1;
@@ -66,6 +67,9 @@ public class Powerup extends GameObject {
             case BIGGER_BOMB -> player.bombRadius += Kind.BIGGER_BOMB_STEP;
             case FASTER -> player.moveSpeed += Kind.FASTER_STEP;
             case PORTAL -> {
+
+            }
+            case SHIELD -> {
 
             }
         }

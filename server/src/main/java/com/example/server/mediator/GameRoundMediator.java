@@ -86,9 +86,8 @@ public class GameRoundMediator implements GameEventMediator {
     @Override
     public void onNpcContactPlayer(ServerNpc npc, ServerPlayer player) {
         if (!player.isAlive()) return;
-        player.kill();
-        log.info("[Mediator] Player " + player.name + " caught by NPC #" + npc.id + "!");
-        checkRoundState("NPC contact");
+
+        player.takeDamage("NPC #" + npc.id);
     }
 
     @Override

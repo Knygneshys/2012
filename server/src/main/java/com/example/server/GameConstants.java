@@ -40,6 +40,7 @@ public static final int NPC_TURN_MAX_MS = 1200;
 
     // Powerups
     public static final double POWERUP_DROP_CHANCE = 0.4;
+    public static int PLAYER_INVULNERABLE_MS = 10000;
 
 // NPC spawning
 public static final int NPC_SPAWN_ATTEMPTS = 50;

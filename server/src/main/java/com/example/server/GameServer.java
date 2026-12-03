@@ -36,6 +36,7 @@ import com.example.server.model.decorator.LoggingPowerUpDecorator;
 import com.example.server.model.decorator.SafeApplyPowerUpDecorator;
 import com.example.server.model.Portal;
 import com.example.server.model.PortalAdapter;
+import com.example.server.model.ShieldPowerUp;
 import com.example.server.mediator.GameRoundMediator;
 import com.example.server.mediator.GameEventMediator;
 import com.example.server.memento.CheckpointHistory;
@@ -151,6 +152,12 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
     }
 
     private void updateGameState(int deltaMs) {
+
+        for (ServerPlayer player : players.values())
+        {
+            player.update(deltaMs);
+        }
+
         // Update bombs
         List<ServerBomb> detonated = new ArrayList<>();
         for (ServerBomb b : bombs) {
@@ -220,6 +227,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
             case 1 -> new BiggerBombPowerUp(tileX, tileY);
             case 2 -> new FasterPowerUp(tileX, tileY);
             case PortalAdapter.PORTAL_KIND_ID -> new PortalAdapter(new Portal(map, players.values(), npcs, bombs, explosions, random), tileX, tileY);
+            case ShieldPowerUp.SHIEL_KIND_ID -> new ShieldPowerUp(tileX, tileY);
             default -> throw new IllegalStateException("Unknown PowerUp " + kindId);
         };
 
