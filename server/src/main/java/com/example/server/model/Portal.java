@@ -35,7 +35,7 @@ public class Portal {
     }
 
     public boolean teleport(ServerPlayer player) {
-        if (!player.alive) return false;
+        if (!player.isAlive()) return false;
 
         List<int[]> freeTiles = findFreeTiles(player);
 
@@ -95,14 +95,14 @@ public class Portal {
 
         // Avoid other living players
         for (ServerPlayer other : players) {
-            if (other != player && other.alive &&
+            if (other != player && other.isAlive() &&
                     other.overlapsTile(x, y))
                 return false;
         }
 
         // Avoid living NPCs
         for (ServerNpc npc : npcs) {
-            if (npc.alive && npc.overlapsTile(x, y))
+            if (npc.isAlive() && npc.overlapsTile(x, y))
                 return false;
         }
 

@@ -85,10 +85,9 @@ public class GameRoundMediator implements GameEventMediator {
 
     @Override
     public void onNpcContactPlayer(ServerNpc npc, ServerPlayer player) {
-        if (!player.alive) return;
-        player.kill();
-        log.info("[Mediator] Player " + player.name + " caught by NPC #" + npc.id + "!");
-        checkRoundState("NPC contact");
+        if (!player.isAlive()) return;
+
+        player.takeDamage("NPC #" + npc.id);
     }
 
     @Override
@@ -158,8 +157,8 @@ public class GameRoundMediator implements GameEventMediator {
      * - all NPCs dead    → players win
      */
     private void checkRoundState(String trigger) {
-        long alivePlayers = players.values().stream().filter(p -> p.alive).count();
-        long aliveNpcs    = npcs.stream().filter(n -> n.alive).count();
+        long alivePlayers = players.values().stream().filter(p -> p.isAlive()).count();
+        long aliveNpcs    = npcs.stream().filter(n -> n.isAlive()).count();
 
         if (alivePlayers == 0) {
             log.info("[Mediator] Round over — no living players remain (triggered by: " + trigger + ").");

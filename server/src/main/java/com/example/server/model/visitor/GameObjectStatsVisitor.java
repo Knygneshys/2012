@@ -21,13 +21,13 @@ public class GameObjectStatsVisitor implements GameObjectVisitor {
     public void visit(ServerPlayer player) {
         lines.add(String.format("[Player #%d] name=%s pos=(%d,%d) alive=%b speed=%d maxBombs=%d radius=%d",
                 player.id, player.name, player.x, player.y,
-                player.alive, player.moveSpeed, player.maxBombs, player.bombRadius));
+                player.isAlive(), player.moveSpeed, player.maxBombs, player.bombRadius));
     }
 
     @Override
     public void visit(ServerNpc npc) {
         lines.add(String.format("[NPC    #%d] pos=(%d,%d) alive=%b speed=%d behaviour=%s",
-                npc.id, npc.x, npc.y, npc.alive, npc.moveSpeed, npc.behaviour()));
+                npc.id, npc.x, npc.y, npc.isAlive(), npc.moveSpeed, npc.behaviour()));
     }
 
     @Override

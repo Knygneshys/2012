@@ -18,7 +18,8 @@ public abstract class ServerPowerup extends ServerGameObject implements  IPowerU
     public enum Kind {
         EXTRA_BOMB,
         BIGGER_BOMB,
-        FASTER;
+        FASTER,
+        SHIELD;
 
         public static final int EXTRA_BOMB_STEP = 1;
         public static final int BIGGER_BOMB_STEP = 1;

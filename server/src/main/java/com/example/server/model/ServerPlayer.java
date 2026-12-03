@@ -3,6 +3,9 @@ package com.example.server.model;
 import com.example.server.GameConstants;
 import com.example.server.mediator.GameEventMediator;
 import com.example.server.model.blocks.ServerBlock;
+import com.example.server.model.state.PlayerState;
+import com.example.server.model.state.NormalState;
+import com.example.server.model.state.DeadState;
 
 /**
  * A connected player. Position, speed and the movement rule come from
@@ -23,6 +26,7 @@ public class ServerPlayer extends ServerCharacter {
 
     private final int spawnX;
     private final int spawnY;
+    private PlayerState currentState = new NormalState();
 
     public ServerPlayer(int id, String name, int x, int y, String colorHex) {
         super(id, x, y, GameConstants.PLAYER_MOVE_SPEED);
@@ -35,12 +39,28 @@ public class ServerPlayer extends ServerCharacter {
     public void reset() {
         x = spawnX;
         y = spawnY;
-        alive = true;
+        setAlive(true);
         moveSpeed = GameConstants.PLAYER_MOVE_SPEED;
         maxBombs = GameConstants.PLAYER_MAX_BOMBS;
         bombRadius = GameConstants.BOMB_RADIUS;
     }
-
+    @Override
+    public boolean isAlive()
+    {
+        return currentState.isAlive();
+    }
+    @Override
+    public void setAlive(boolean alive)
+    {
+        if (alive)
+        {
+            setState(new NormalState());
+        }
+        else
+        {
+            setState(new DeadState());
+        }
+    }
     /**
      * Player movement, more forgiving than the strict {@link #move} NPCs use:
      * <ol>
@@ -54,7 +74,7 @@ public class ServerPlayer extends ServerCharacter {
      * </ol>
      */
     public boolean moveAssisted(int dx, int dy, ServerBlock[][] map) {
-        if (!alive || (dx == 0 && dy == 0) || map == null || map.length == 0) return false;
+        if (!isAlive() || (dx == 0 && dy == 0) || map == null || map.length == 0) return false;
         if (move(dx, dy, map)) return true;
 
         // 1. shorter step
@@ -98,10 +118,34 @@ public class ServerPlayer extends ServerCharacter {
      * check round end conditions.
      */
     public void killedBy(String cause) {
+        if (!isAlive()) return;
         kill();
         GameEventMediator mediator = getMediator();
         if (mediator != null) {
             mediator.onPlayerKilled(this, cause);
         }
+    }
+    public void setState(PlayerState newState)
+    {
+        System.out.println("[State] Player " + name + ": " + currentState.getClass().getSimpleName() + " -> " + newState.getClass().getSimpleName());
+        currentState = newState;
+    }
+    public void takeDamage(String cause)
+    {
+        currentState.takeDamage(this, cause);
+    }
+    public boolean collectShield()
+    {
+        return currentState.collectShield(this);
+    }
+    public void update(int deltaMs)
+    {
+        currentState.update(this, deltaMs);
+    }
+
+    //Demonstracinis
+    public String getStateName()
+    {
+        return currentState.getClass().getSimpleName();
     }
 }
