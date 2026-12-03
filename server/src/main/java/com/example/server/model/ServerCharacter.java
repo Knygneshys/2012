@@ -19,7 +19,7 @@ public abstract class ServerCharacter extends ServerGameObject {
     public final int id;
     public int x, y;
     public int moveSpeed;
-    public boolean alive = true;
+    private boolean alive = true;
 
     private GameEventMediator mediator;
 
@@ -28,6 +28,14 @@ public abstract class ServerCharacter extends ServerGameObject {
         this.x = x;
         this.y = y;
         this.moveSpeed = moveSpeed;
+    }
+    public boolean isAlive()
+    {
+        return alive;
+    }
+    public void setAlive(boolean alive)
+    {
+        this.alive = alive;
     }
 
     public void setMediator(GameEventMediator mediator) {
@@ -44,7 +52,7 @@ public abstract class ServerCharacter extends ServerGameObject {
      * dead body never moves. Returns true when it actually moved.
      */
     public boolean move(int dx, int dy, ServerBlock[][] map) {
-        if (!alive) return false;
+        if (!isAlive()) return false;
         if (dx == 0 && dy == 0) return false;
         if (map == null || map.length == 0 || map[0].length == 0) return false;
 
@@ -80,8 +88,9 @@ public abstract class ServerCharacter extends ServerGameObject {
     /**
      * Kills the body. Movement is refused from here on.
      */
-    public void kill() {
-        this.alive = false;
+    public void kill()
+    {
+        setAlive(false);
     }
 
     @Override

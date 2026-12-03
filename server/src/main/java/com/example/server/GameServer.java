@@ -242,9 +242,9 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
      */
     private void checkNpcContact() {
         for (ServerNpc npc : npcs) {
-            if (!npc.alive) continue;
+            if (!npc.isAlive()) continue;
             for (ServerPlayer p : players.values()) {
-                if (p.alive && npc.overlaps(p)) {
+                if (p.isAlive() && npc.overlaps(p)) {
                     // Route through mediator: NPC does not kill player directly
                     npc.contactWith(p);
                 }
@@ -291,7 +291,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         ServerPlayer nearest = null;
         long best = Long.MAX_VALUE;
         for (ServerPlayer p : players.values()) {
-            if (!p.alive) continue;
+            if (!p.isAlive()) continue;
             long dx = (long) p.x - npc.x;
             long dy = (long) p.y - npc.y;
             long distance = dx * dx + dy * dy;
@@ -500,7 +500,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
     }
 
     private void placeBomb(ServerPlayer p) {
-        if (!p.alive) return;
+        if (!p.isAlive()) return;
         int px = p.x;
         int py = p.y;
         int tileX = (px + GameConstants.TILE_SIZE / 2) / GameConstants.TILE_SIZE;
@@ -583,7 +583,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
 
     public boolean isPlayerAlive(int playerId) {
         ServerPlayer p = players.get(playerId);
-        return p != null && p.alive;
+        return p != null && p.isAlive();
     }
 
     /** Starts a fresh round from the lobby. Does nothing if a round is already running. */
@@ -696,13 +696,13 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         List<Snapshot.PlayerState> playerStates = new ArrayList<>();
         synchronized (players) {
             for (ServerPlayer p : players.values()) {
-                playerStates.add(new Snapshot.PlayerState(p.id, p.x, p.y, p.alive, p.moveSpeed, p.maxBombs, p.bombRadius));
+                playerStates.add(new Snapshot.PlayerState(p.id, p.x, p.y, p.isAlive(), p.moveSpeed, p.maxBombs, p.bombRadius));
             }
         }
         List<Snapshot.NpcState> npcStates = new ArrayList<>();
         synchronized (npcs) {
             for (ServerNpc n : npcs) {
-                npcStates.add(new Snapshot.NpcState(n.id, n.x, n.y, n.alive, n.moveSpeed, n.colorHex, n.behaviour()));
+                npcStates.add(new Snapshot.NpcState(n.id, n.x, n.y, n.isAlive(), n.moveSpeed, n.colorHex, n.behaviour()));
             }
         }
         List<Snapshot.BombState> bombStates = new ArrayList<>();
@@ -747,7 +747,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
                 }
                 p.x = saved.x();
                 p.y = saved.y();
-                p.alive = saved.alive();
+                p.setAlive(saved.alive());
                 p.moveSpeed = saved.moveSpeed();
                 p.maxBombs = saved.maxBombs();
                 p.bombRadius = saved.bombRadius();
@@ -765,7 +765,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
                         .behaviour(n.behaviour())
                         .random(random)
                         .build();
-                npc.alive = n.alive();
+                npc.setAlive(n.alive());
                 npcs.add(npc);
             }
         }
@@ -882,7 +882,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         StringBuilder sb = new StringBuilder();
         for (ServerNpc npc : npcs) {
             sb.append(String.format("  NPC #%d pos=(%d,%d) alive=%b behaviour=%s%n",
-                    npc.id, npc.x, npc.y, npc.alive, npc.behaviour()));
+                    npc.id, npc.x, npc.y, npc.isAlive(), npc.behaviour()));
         }
         return sb.toString();
     }
@@ -939,7 +939,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
             info.put("name", p.name);
             info.put("x", p.x);
             info.put("y", p.y);
-            info.put("alive", p.alive);
+            info.put("alive", p.isAlive());
             info.put("color", p.colorHex);
             list.add(info);
         }

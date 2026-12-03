@@ -49,7 +49,7 @@ public class PowerUpHandler {
             IPowerUp powerUp = iterator.next();
 
             for (ServerPlayer player : players) {
-                if (player.alive && player.overlapsTile(powerUp.tileX(), powerUp.tileY())) {
+                if (player.isAlive() && player.overlapsTile(powerUp.tileX(), powerUp.tileY())) {
                     if (powerUp.applyTo(player)) {
                         if (powerUp instanceof ServerPowerup sp) {
                             sp.collectedBy(player);

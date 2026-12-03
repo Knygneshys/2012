@@ -24,7 +24,7 @@ public class SerializationVisitor implements GameObjectVisitor {
     public void visit(ServerPlayer player) {
         GameStateData.PlayerData pd = new GameStateData.PlayerData(
                 player.id, player.name, player.x, player.y,
-                player.alive, player.colorHex, player.moveSpeed);
+                player.isAlive(), player.colorHex, player.moveSpeed);
         pd.maxBombs = player.maxBombs;
         pd.bombRadius = player.bombRadius;
         data.players.add(pd);
@@ -33,7 +33,7 @@ public class SerializationVisitor implements GameObjectVisitor {
     @Override
     public void visit(ServerNpc npc) {
         data.npcs.add(new GameStateData.NpcData(
-                npc.id, npc.x, npc.y, npc.moveSpeed, npc.alive, npc.colorHex));
+                npc.id, npc.x, npc.y, npc.moveSpeed, npc.isAlive(), npc.colorHex));
     }
 
     @Override

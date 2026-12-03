@@ -92,7 +92,7 @@ public class ServerNpc extends ServerCharacter {
      *                is nobody to react to
      */
     public void tick(int deltaMs, ServerBlock[][] map, ServerCharacter target) {
-        if (!alive) return;
+        if (!isAlive()) return;
 
         if (target == null) {
             switchToFallbackIfUnsupported();

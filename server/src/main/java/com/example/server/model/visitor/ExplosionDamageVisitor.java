@@ -31,7 +31,7 @@ public class ExplosionDamageVisitor implements GameObjectVisitor {
 
     @Override
     public void visit(ServerPlayer player) {
-        if (!player.alive) return;
+        if (!player.isAlive()) return;
         for (ServerExplosion ex : explosions) {
             for (int[] tile : ex.tiles) {
                 if (player.overlapsTile(tile[0], tile[1])) {
@@ -45,7 +45,7 @@ public class ExplosionDamageVisitor implements GameObjectVisitor {
 
     @Override
     public void visit(ServerNpc npc) {
-        if (!npc.alive) return;
+        if (!npc.isAlive()) return;
         for (ServerExplosion ex : explosions) {
             for (int[] tile : ex.tiles) {
                 if (npc.overlapsTile(tile[0], tile[1])) {

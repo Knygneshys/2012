@@ -35,7 +35,7 @@ public class ServerPlayer extends ServerCharacter {
     public void reset() {
         x = spawnX;
         y = spawnY;
-        alive = true;
+        setAlive(true);
         moveSpeed = GameConstants.PLAYER_MOVE_SPEED;
         maxBombs = GameConstants.PLAYER_MAX_BOMBS;
         bombRadius = GameConstants.BOMB_RADIUS;
@@ -54,7 +54,7 @@ public class ServerPlayer extends ServerCharacter {
      * </ol>
      */
     public boolean moveAssisted(int dx, int dy, ServerBlock[][] map) {
-        if (!alive || (dx == 0 && dy == 0) || map == null || map.length == 0) return false;
+        if (!isAlive() || (dx == 0 && dy == 0) || map == null || map.length == 0) return false;
         if (move(dx, dy, map)) return true;
 
         // 1. shorter step
