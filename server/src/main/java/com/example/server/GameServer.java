@@ -42,6 +42,12 @@ import com.example.server.mediator.GameEventMediator;
 import com.example.server.memento.CheckpointHistory;
 import com.example.server.memento.GameMemento;
 import com.example.server.network.NoticeMessage;
+import com.example.server.chainofresponsibility.BombPlacementHandler;
+import com.example.server.chainofresponsibility.BombPlacementRequest;
+import com.example.server.chainofresponsibility.AliveCheckHandler;
+import com.example.server.chainofresponsibility.TileOccupancyHandler;
+import com.example.server.chainofresponsibility.BombLimitHandler;
+import com.example.server.chainofresponsibility.PlaceBombHandler;
 
 import java.io.IOException;
 import java.util.*;
@@ -89,6 +95,7 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
     private MapSeed mapSeed = MapSeed.random();
     private final Gson gson = new Gson();
     private final Random random = new Random();
+    private final BombPlacementHandler bombPlacementChain;
 
     public GameServer() {
         this.map = ServerMapFactory.createMap(mapSeed);
@@ -96,6 +103,17 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         this.gameMediator = new GameRoundMediator(players, npcs, bombs, explosions, map, this::maybeSpawnPowerup);
         for (ServerNpc npc : npcs) npc.setMediator(gameMediator);
         powerUpHandler.setMediator(gameMediator);
+
+        BombPlacementHandler aliveCheck = new AliveCheckHandler();
+        BombPlacementHandler tileCheck = new TileOccupancyHandler();
+        BombPlacementHandler limitCheck = new BombLimitHandler();
+        BombPlacementHandler placement = new PlaceBombHandler();
+
+        aliveCheck.setNext(tileCheck);
+        tileCheck.setNext(limitCheck);
+        limitCheck.setNext(placement);
+
+        this.bombPlacementChain = aliveCheck;
     }
 
     public static void main(String[] args) {
@@ -507,24 +525,14 @@ private final Map<String, Integer> sessionIdToPlayerId = Collections.synchronize
         }
     }
 
-    private void placeBomb(ServerPlayer p) {
-        if (!p.isAlive()) return;
+    private synchronized void placeBomb(ServerPlayer p) {
         int px = p.x;
         int py = p.y;
         int tileX = (px + GameConstants.TILE_SIZE / 2) / GameConstants.TILE_SIZE;
         int tileY = (py + GameConstants.TILE_SIZE / 2) / GameConstants.TILE_SIZE;
 
-        // Check if bomb already exists on that tile
-        for (ServerBomb b : bombs) {
-            if (b.tileX == tileX && b.tileY == tileY) return;
-        }
-
-        // Respect the bomb limit the player currently has
-        if (countBombsOf(p) >= p.maxBombs) return;
-
-        bombs.add(new ServerBomb(tileX, tileY, GameConstants.BOMB_FUSE_MS, p.bombRadius, p.id));
-        ServerBomb lastBomb = bombs.get(bombs.size() - 1);
-        lastBomb.setMediator(gameMediator);
+        BombPlacementRequest request = new BombPlacementRequest(p, tileX, tileY, bombs, gameMediator);
+        bombPlacementChain.handle(request);
     }
 
     private int countBombsOf(ServerPlayer p) {
